@@ -1,0 +1,42 @@
+function doPost(e) {
+  try {
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var data = JSON.parse(e.postData.contents);
+    var type = data.type; // 'SALE', 'CUSTOMER', 'PRODUCT'
+
+    if (type === 'SALE') {
+      var sheet = ss.getSheetByName('SALES') || ss.insertSheet('SALES');
+      if (sheet.getLastRow() === 0) {
+        sheet.appendRow(['วันที่บันทึก', 'สัปดาห์', 'พนักงานขาย', 'ชื่อลูกค้า', 'พิกัด GPS', 'รายการสินค้า', 'ยอดรวมสุทธิ', 'ของแถมรวม', 'หมายเหตุ']);
+      }
+      var itemsSummary = data.payload.items.map(function(i) {
+        return i.productName + ' (' + i.qty + ' ' + i.unit + ' - ' + i.priceTypeLabel + ')';
+      }).join(', ');
+      sheet.appendRow([
+        data.payload.date, data.payload.week, data.payload.salesRep,
+        data.payload.customerName, data.payload.lat + ',' + data.payload.lng,
+        itemsSummary, data.payload.totalAmount, data.payload.totalFreebies, data.payload.note
+      ]);
+    } else if (type === 'CUSTOMER') {
+      var cSheet = ss.getSheetByName('CUSTOMERS') || ss.insertSheet('CUSTOMERS');
+      if (cSheet.getLastRow() === 0) {
+        cSheet.appendRow(['รหัสลูกค้า', 'ชื่อลูกค้า', 'ที่อยู่', 'เบอร์โทร', 'อีเมล์', 'ไลน์ไอดี', 'ละติจูด', 'ลองจิจูด', 'รอบเยี่ยม', 'วันเข้าเยี่ยม']);
+      }
+      var c = data.payload;
+      cSheet.appendRow([c.code, c.name, c.address, c.phone, c.email, c.lineId, c.lat, c.lng, c.visitFreq, (c.visitDays || []).join(',')]);
+    } else if (type === 'PRODUCT') {
+      var pSheet = ss.getSheetByName('PRODUCTS') || ss.insertSheet('PRODUCTS');
+      if (pSheet.getLastRow() === 0) {
+        pSheet.appendRow(['BARCODE', 'ชื่อสินค้า', 'ราคาปกติ', 'ราคาเครดิต', 'ราคาโปรโมชั่น', 'หน่วยหลัก', 'เงื่อนไขของแถม']);
+      }
+      var p = data.payload;
+      pSheet.appendRow([p.barcode, p.name, p.priceNormal, p.priceCredit, p.pricePromo, p.baseUnit, p.promoNote]);
+    }
+
+    return ContentService.createTextOutput(JSON.stringify({ status: 'success' }))
+      .setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return ContentService.createTextOutput(JSON.stringify({ status: 'error', message: err.toString() }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+}
