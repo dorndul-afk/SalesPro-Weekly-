@@ -1,42 +1,2621 @@
-function doPost(e) {
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>SalesPro Weekly - ระบบบันทึกการขายและตารางเยี่ยมลูกค้ารายสัปดาห์</title>
+    
+    <!-- Google Fonts: Prompt & Sarabun -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- FontAwesome 6 Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    
+    <!-- html5-qrcode for Barcode / QR Scanning -->
+    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+
+    <!-- SweetAlert2 for sleek confirmation dialogs -->
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Prompt', 'Sarabun', 'sans-serif'],
+                        body: ['Sarabun', 'Prompt', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#eff6ff',
+                            100: '#dbeafe',
+                            500: '#3b82f6',
+                            600: '#2563eb',
+                            700: '#1d4ed8',
+                            900: '#1e3a8a',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            font-family: 'Prompt', 'Sarabun', sans-serif;
+            background-color: #f8fafc;
+            -webkit-tap-highlight-color: transparent;
+        }
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        /* Pulse animation for Mic */
+        @keyframes micPulse {
+            0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
+            70% { box-shadow: 0 0 0 12px rgba(239, 68, 68, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+        }
+        .mic-listening {
+            animation: micPulse 1.2s infinite;
+            background-color: #ef4444 !important;
+            color: white !important;
+        }
+        /* Safe area padding for mobile bottom nav */
+        .pb-safe {
+            padding-bottom: calc(4.5rem + env(safe-area-inset-bottom));
+        }
+        .fade-in {
+            animation: fadeIn 0.2s ease-in-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(4px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased selection:bg-brand-100 selection:text-brand-900">
+
+    <!-- Main App Container -->
+    <div class="min-h-screen flex flex-col md:flex-row">
+        
+        <!-- PC Sidebar Navigation -->
+        <aside class="hidden md:flex md:flex-col md:w-64 bg-white border-r border-slate-200 fixed inset-y-0 left-0 z-30 shadow-sm">
+            <div class="p-5 border-b border-slate-100 flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 flex items-center justify-center text-white shadow-md shadow-blue-500/30">
+                    <i class="fa-solid fa-chart-line text-lg"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-lg text-slate-800 leading-tight">SalesPro Weekly</h1>
+                    <p class="text-xs text-slate-500">ระบบพนักงานขายมืออาชีพ</p>
+                </div>
+            </div>
+            
+            <nav class="flex-1 p-4 space-y-1.5 overflow-y-auto" id="desktop-nav">
+                <button onclick="switchTab('dashboard')" data-tab="dashboard" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all">
+                    <i class="fa-solid fa-house w-5 text-center"></i> แดชบอร์ดรายสัปดาห์
+                </button>
+                <button onclick="switchTab('record')" data-tab="record" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all">
+                    <i class="fa-solid fa-cart-plus w-5 text-center"></i> บันทึกการขาย
+                </button>
+                <button onclick="switchTab('schedule')" data-tab="schedule" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all">
+                    <i class="fa-solid fa-calendar-check w-5 text-center"></i> ตารางเยี่ยมรายสัปดาห์
+                </button>
+                <button onclick="switchTab('customers')" data-tab="customers" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all">
+                    <i class="fa-solid fa-store w-5 text-center"></i> ข้อมูลลูกค้า (CRM)
+                </button>
+                <button onclick="switchTab('history')" data-tab="history" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all">
+                    <i class="fa-solid fa-clock-rotate-left w-5 text-center"></i> ประวัติการขาย & ส่งออก
+                </button>
+                <button onclick="switchTab('settings')" data-tab="settings" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all">
+                    <i class="fa-solid fa-cloud-arrow-up w-5 text-center"></i> ตั้งค่า & ซิงค์ข้อมูล
+                </button>
+            </nav>
+
+            <!-- Sync Status Footer -->
+            <div onclick="switchTab('settings')" class="p-4 border-t border-slate-100 bg-slate-50/70 cursor-pointer hover:bg-slate-100/80 transition" title="คลิกเพื่อตั้งค่าการซิงค์ข้อมูล">
+                <div class="flex items-center gap-2.5 text-xs">
+                    <span id="sync-dot-pc" class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse"></span>
+                    <span id="sync-text-pc" class="text-slate-600 font-medium">กำลังเชื่อมต่อออนไลน์...</span>
+                </div>
+                <p id="user-id-display" class="text-[10px] text-slate-400 mt-1 truncate"></p>
+            </div>
+        </aside>
+
+        <!-- Mobile Top Header -->
+        <header class="md:hidden bg-white border-b border-slate-200 sticky top-0 z-30 px-4 py-3 flex items-center justify-between shadow-sm">
+            <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 flex items-center justify-center text-white shadow-sm">
+                    <i class="fa-solid fa-chart-line"></i>
+                </div>
+                <div onclick="switchTab('settings')" class="cursor-pointer">
+                    <h1 class="font-bold text-base text-slate-800 leading-tight">SalesPro Weekly</h1>
+                    <div class="flex items-center gap-1.5">
+                        <span id="sync-dot-mobile" class="w-2 h-2 rounded-full bg-amber-400"></span>
+                        <span id="sync-text-mobile" class="text-[11px] text-slate-500">กำลังเชื่อมต่อ...</span>
+                    </div>
+                </div>
+            </div>
+            <div class="flex items-center gap-1.5">
+                <button onclick="switchTab('settings')" title="ตั้งค่าและซิงค์ข้อมูล" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center transition">
+                    <i class="fa-solid fa-cloud-arrow-up text-sm"></i>
+                </button>
+                <button onclick="switchTab('record')" class="bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium px-3 py-2 rounded-xl shadow-sm flex items-center gap-1.5 active:scale-95 transition">
+                    <i class="fa-solid fa-plus"></i> เปิดบิล
+                </button>
+            </div>
+        </header>
+
+        <!-- Main Content Area -->
+        <main class="flex-1 md:ml-64 p-4 md:p-6 lg:p-8 pb-safe max-w-7xl mx-auto w-full">
+            
+            <!-- ==================== 1. DASHBOARD VIEW ==================== -->
+            <section id="view-dashboard" class="view-section fade-in space-y-6">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <h2 class="text-xl md:text-2xl font-bold text-slate-800">ภาพรวมการขายรายสัปดาห์</h2>
+                        <p class="text-sm text-slate-500" id="dashboard-date-label">สัปดาห์นี้</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button onclick="switchTab('record')" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2.5 rounded-xl text-sm font-medium shadow-sm shadow-blue-500/20 flex items-center gap-2 transition active:scale-95">
+                            <i class="fa-solid fa-cart-plus"></i> บันทึกการขายใหม่
+                        </button>
+                    </div>
+                </div>
+
+                <!-- KPI Cards -->
+                <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
+                    <div class="bg-white p-4 md:p-5 rounded-2xl border border-slate-100 shadow-sm hover:shadow-md transition">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs md:text-sm text-slate-500 font-medium">ยอดขายสัปดาห์นี้</span>
+                            <div class="w-8 h-8 md:w-10 md:h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
+                                <i class="fa-solid fa-baht-sign"></i>
+                            </div>
+                        </div>
+                        <div class="text-xl md:text-2xl font-bold text-slate-800" id="kpi-total-sales">฿0</div>
+                        <p class="text-xs text-emerald-600 mt-1 font-medium" id="kpi-sales-sub">รวมทุกประเภทราคา</p>
+                    </div>
+
+                    <div class="bg-white p-4 md:p-5 rounded-2xl border border-slate-100 shadow-sm hover:shadow-md transition">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs md:text-sm text-slate-500 font-medium">จำนวนบิลขาย</span>
+                            <div class="w-8 h-8 md:w-10 md:h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
+                                <i class="fa-solid fa-file-invoice"></i>
+                            </div>
+                        </div>
+                        <div class="text-xl md:text-2xl font-bold text-slate-800" id="kpi-bill-count">0 บิล</div>
+                        <p class="text-xs text-slate-500 mt-1" id="kpi-bill-sub">ในสัปดาห์ปัจจุบัน</p>
+                    </div>
+
+                    <div class="bg-white p-4 md:p-5 rounded-2xl border border-slate-100 shadow-sm hover:shadow-md transition">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs md:text-sm text-slate-500 font-medium">เยี่ยมลูกค้าแล้ว</span>
+                            <div class="w-8 h-8 md:w-10 md:h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                                <i class="fa-solid fa-location-dot"></i>
+                            </div>
+                        </div>
+                        <div class="text-xl md:text-2xl font-bold text-slate-800" id="kpi-visit-progress">0 / 0</div>
+                        <p class="text-xs text-slate-500 mt-1">ร้านค้าในตารางวันนี้</p>
+                    </div>
+
+                    <div class="bg-white p-4 md:p-5 rounded-2xl border border-slate-100 shadow-sm hover:shadow-md transition">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs md:text-sm text-slate-500 font-medium">รายการของแถม</span>
+                            <div class="w-8 h-8 md:w-10 md:h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+                                <i class="fa-solid fa-gift"></i>
+                            </div>
+                        </div>
+                        <div class="text-xl md:text-2xl font-bold text-slate-800" id="kpi-freebie-count">0 รายการ</div>
+                        <p class="text-xs text-slate-500 mt-1">โปรโมชั่นแถมสินค้า</p>
+                    </div>
+                </div>
+
+                <!-- Chart & Today Visits Grid -->
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <!-- Weekly Bar Chart -->
+                    <div class="lg:col-span-2 bg-white p-5 rounded-2xl border border-slate-100 shadow-sm flex flex-col">
+                        <div class="flex items-center justify-between mb-4">
+                            <div>
+                                <h3 class="font-bold text-slate-800">ยอดขายรายวัน (จันทร์ - อาทิตย์)</h3>
+                                <p class="text-xs text-slate-500">แสดงยอดขายสะสมในแต่ละวันของสัปดาห์นี้</p>
+                            </div>
+                            <span class="text-xs bg-blue-50 text-blue-700 px-2.5 py-1 rounded-lg font-medium">บาท (THB)</span>
+                        </div>
+                        <div id="weekly-chart-container" class="flex-1 flex items-end justify-between gap-2 sm:gap-4 h-56 pt-6 pb-2 px-1">
+                            <!-- Bars rendered dynamically -->
+                        </div>
+                    </div>
+
+                    <!-- Today's Visit Plan -->
+                    <div class="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm flex flex-col">
+                        <div class="flex items-center justify-between mb-4">
+                            <div>
+                                <h3 class="font-bold text-slate-800">ลูกค้าที่ต้องเยี่ยมวันนี้</h3>
+                                <p class="text-xs text-slate-500" id="today-day-name">วัน...</p>
+                            </div>
+                            <button onclick="switchTab('schedule')" class="text-xs text-blue-600 hover:underline font-medium">ดูทั้งหมด</button>
+                        </div>
+                        <div id="dashboard-today-visits" class="space-y-3 flex-1 overflow-y-auto max-h-64 pr-1">
+                            <!-- Rendered dynamically -->
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ==================== 2. RECORD SALE VIEW ==================== -->
+            <section id="view-record" class="view-section hidden fade-in space-y-5">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                        <h2 class="text-xl md:text-2xl font-bold text-slate-800">บันทึกการขายใหม่</h2>
+                        <p class="text-sm text-slate-500">รองรับสแกนบาร์โค้ด พูดด้วยเสียง ราคาเครดิต/โปรโมชั่น และของแถม</p>
+                    </div>
+                    <button onclick="resetSaleForm()" class="text-xs text-slate-500 hover:text-red-600 flex items-center gap-1 self-start sm:self-auto">
+                        <i class="fa-solid fa-rotate-left"></i> ล้างแบบฟอร์ม
+                    </button>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <!-- Left Column: Customer & Add Product -->
+                    <div class="lg:col-span-2 space-y-5">
+                        
+                        <!-- 2.1 Select Customer -->
+                        <div class="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm space-y-4">
+                            <div class="flex items-center justify-between">
+                                <h3 class="font-bold text-slate-800 flex items-center gap-2">
+                                    <span class="w-6 h-6 rounded-full bg-blue-100 text-blue-600 text-xs flex items-center justify-center">1</span>
+                                    เลือกลูกค้า / ร้านค้า
+                                </h3>
+                                <button onclick="openCustomerModal()" class="text-xs bg-blue-50 hover:bg-blue-100 text-blue-700 px-3 py-1.5 rounded-lg font-medium transition">
+                                    <i class="fa-solid fa-plus mr-1"></i> เพิ่มลูกค้าด่วน
+                                </button>
+                            </div>
+                            <div class="relative">
+                                <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-3.5 text-slate-400 text-sm"></i>
+                                <input type="text" id="sale-customer-search" oninput="filterSaleCustomerDropdown()" placeholder="พิมพ์ค้นหาชื่อร้านค้า..." class="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none mb-2">
+                                <select id="sale-customer-select" class="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-medium focus:ring-2 focus:ring-blue-500 outline-none">
+                                    <option value="">-- กรุณาเลือกลูกค้า --</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- 2.2 Add Product to Bill -->
+                        <div class="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm space-y-4">
+                            <h3 class="font-bold text-slate-800 flex items-center gap-2">
+                                <span class="w-6 h-6 rounded-full bg-blue-100 text-blue-600 text-xs flex items-center justify-center">2</span>
+                                เพิ่มรายการสินค้า
+                            </h3>
+
+                            <!-- Product Name + Barcode + Mic -->
+                            <div>
+                                <label class="block text-xs font-medium text-slate-600 mb-1.5">ชื่อสินค้า / รหัสสินค้า *</label>
+                                <div class="flex gap-2">
+                                    <input type="text" id="prod-name" placeholder="เช่น น้ำดื่มแพ็ค 12 ขวด, กาแฟกระป๋อง..." class="flex-1 px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+                                    <button type="button" onclick="openScannerModal('prod-name')" title="สแกนบาร์โค้ด/QR" class="px-3.5 py-2.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-xl border border-indigo-200 transition active:scale-95 flex items-center gap-1.5 text-sm font-medium">
+                                        <i class="fa-solid fa-barcode"></i><span class="hidden sm:inline">สแกน</span>
+                                    </button>
+                                    <button type="button" onclick="startVoiceInput('prod-name', this)" title="พูดเพื่อพิมพ์ภาษาไทย" class="px-3.5 py-2.5 bg-rose-50 hover:bg-rose-100 text-rose-600 rounded-xl border border-rose-200 transition active:scale-95">
+                                        <i class="fa-solid fa-microphone"></i>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Quantity & Unit -->
+                            <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                                <div>
+                                    <label class="block text-xs font-medium text-slate-600 mb-1.5">จำนวน *</label>
+                                    <input type="number" id="prod-qty" value="1" min="1" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-medium text-slate-600 mb-1.5">หน่วยนับตามแพ็คเกจ</label>
+                                    <select id="prod-unit" onchange="toggleCustomUnit()" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+                                        <option value="ชิ้น">ชิ้น</option>
+                                        <option value="แพ็ค">แพ็ค</option>
+                                        <option value="โหล">โหล</option>
+                                        <option value="ลัง">ลัง</option>
+                                        <option value="กล่อง">กล่อง</option>
+                                        <option value="ถุง">ถุง</option>
+                                        <option value="ขวด">ขวด</option>
+                                        <option value="กระสอบ">กระสอบ</option>
+                                        <option value="custom">กำหนดเอง...</option>
+                                    </select>
+                                </div>
+                                <div id="custom-unit-wrap" class="hidden col-span-2 sm:col-span-1">
+                                    <label class="block text-xs font-medium text-slate-600 mb-1.5">ระบุหน่วยนับเอง</label>
+                                    <input type="text" id="prod-custom-unit" placeholder="เช่น ถัง, มัด" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+                                </div>
+                            </div>
+
+                            <!-- Pricing Types -->
+                            <div class="p-4 bg-slate-50 rounded-xl border border-slate-200/80 space-y-3">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <label class="text-xs font-bold text-slate-700">กำหนดราคา & เลือกราคาที่ใช้คำนวณ</label>
+                                    <div class="flex bg-white p-1 rounded-lg border border-slate-200 text-xs">
+                                        <label class="cursor-pointer">
+                                            <input type="radio" name="active-price-type" value="normal" checked onchange="highlightActivePrice()" class="sr-only peer">
+                                            <span class="px-2.5 py-1 rounded-md block peer-checked:bg-blue-600 peer-checked:text-white font-medium transition">ปกติ</span>
+                                        </label>
+                                        <label class="cursor-pointer">
+                                            <input type="radio" name="active-price-type" value="credit" onchange="highlightActivePrice()" class="sr-only peer">
+                                            <span class="px-2.5 py-1 rounded-md block peer-checked:bg-amber-500 peer-checked:text-white font-medium transition">เครดิต</span>
+                                        </label>
+                                        <label class="cursor-pointer">
+                                            <input type="radio" name="active-price-type" value="promo" onchange="highlightActivePrice()" class="sr-only peer">
+                                            <span class="px-2.5 py-1 rounded-md block peer-checked:bg-emerald-600 peer-checked:text-white font-medium transition">โปรโมชั่น</span>
+                                        </label>
+                                    </div>
+                                </div>
+
+                                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                    <div id="box-price-normal" class="p-2.5 rounded-xl bg-white border-2 border-blue-500 transition">
+                                        <label class="block text-[11px] font-semibold text-blue-700 mb-1">ราคาปกติ (บาท/หน่วย)</label>
+                                        <input type="number" id="prod-price-normal" placeholder="0.00" min="0" step="0.01" class="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-sm font-semibold outline-none">
+                                    </div>
+                                    <div id="box-price-credit" class="p-2.5 rounded-xl bg-white border border-slate-200 transition">
+                                        <label class="block text-[11px] font-semibold text-amber-700 mb-1">ราคาเครดิต (บาท/หน่วย)</label>
+                                        <div class="flex gap-1.5">
+                                            <input type="number" id="prod-price-credit" placeholder="0.00" min="0" step="0.01" class="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-sm font-semibold outline-none">
+                                            <input type="number" id="prod-credit-days" value="30" min="1" title="จำนวนวันเครดิต" class="w-16 px-2 py-1.5 bg-amber-50 border border-amber-200 rounded-lg text-xs text-center font-medium outline-none" placeholder="วัน">
+                                        </div>
+                                        <span class="text-[10px] text-slate-400">ช่องขวา: จำนวนวันเครดิต</span>
+                                    </div>
+                                    <div id="box-price-promo" class="p-2.5 rounded-xl bg-white border border-slate-200 transition">
+                                        <label class="block text-[11px] font-semibold text-emerald-700 mb-1">ราคาโปรโมชั่น (บาท/หน่วย)</label>
+                                        <input type="number" id="prod-price-promo" placeholder="0.00" min="0" step="0.01" class="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-sm font-semibold outline-none">
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Freebie Section -->
+                            <div class="p-4 bg-amber-50/60 rounded-xl border border-amber-200/70 space-y-2.5">
+                                <label class="text-xs font-bold text-amber-800 flex items-center gap-1.5">
+                                    <i class="fa-solid fa-gift"></i> รายการแถมสินค้า (ถ้ามี)
+                                </label>
+                                <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+                                    <input type="text" id="prod-freebie-name" placeholder="ชื่อสินค้าที่แถม (เช่น น้ำดื่มขนาดเล็ก)" class="sm:col-span-6 px-3 py-2 bg-white border border-amber-200 rounded-xl text-sm outline-none">
+                                    <input type="number" id="prod-freebie-qty" placeholder="จำนวน" min="0" class="sm:col-span-3 px-3 py-2 bg-white border border-amber-200 rounded-xl text-sm outline-none">
+                                    <select id="prod-freebie-unit" class="sm:col-span-3 px-3 py-2 bg-white border border-amber-200 rounded-xl text-sm outline-none">
+                                        <option value="ชิ้น">ชิ้น</option>
+                                        <option value="แพ็ค">แพ็ค</option>
+                                        <option value="โหล">โหล</option>
+                                        <option value="ลัง">ลัง</option>
+                                        <option value="กล่อง">กล่อง</option>
+                                        <option value="ถุง">ถุง</option>
+                                        <option value="ขวด">ขวด</option>
+                                        <option value="กระสอบ">กระสอบ</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <button type="button" onclick="addItemToCart()" class="w-full py-3 bg-slate-800 hover:bg-slate-900 text-white rounded-xl font-medium text-sm shadow-sm flex items-center justify-center gap-2 transition active:scale-[0.99]">
+                                <i class="fa-solid fa-plus-circle"></i> เพิ่มสินค้าลงในบิลนี้
+                            </button>
+                        </div>
+
+                        <!-- 2.3 Field Tools: GPS, Photo, Voice Note -->
+                        <div class="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm space-y-4">
+                            <h3 class="font-bold text-slate-800 flex items-center gap-2">
+                                <span class="w-6 h-6 rounded-full bg-blue-100 text-blue-600 text-xs flex items-center justify-center">3</span>
+                                เช็คอินหน้างาน รูปถ่าย และหมายเหตุ
+                            </h3>
+                            
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <!-- GPS Check-in -->
+                                <div class="p-3.5 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
+                                    <div class="flex items-center justify-between">
+                                        <span class="text-xs font-semibold text-slate-700"><i class="fa-solid fa-location-crosshairs text-blue-600 mr-1"></i> พิกัด GPS หน้างาน</span>
+                                        <button type="button" onclick="captureGPS('sale')" class="text-xs bg-blue-600 hover:bg-blue-700 text-white px-2.5 py-1 rounded-lg transition">ดึงพิกัด</button>
+                                    </div>
+                                    <div id="sale-gps-display" class="text-xs text-slate-500 truncate">ยังไม่ได้บันทึกพิกัด</div>
+                                    <button type="button" onclick="setDemoGPS('sale')" class="text-[11px] text-blue-600 hover:underline">หรือใช้พิกัดจำลอง (Demo GPS)</button>
+                                </div>
+
+                                <!-- Photo Attachment -->
+                                <div class="p-3.5 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
+                                    <div class="flex items-center justify-between">
+                                        <span class="text-xs font-semibold text-slate-700"><i class="fa-solid fa-camera text-indigo-600 mr-1"></i> แนบรูปสินค้า/ใบเสร็จ</span>
+                                        <label class="text-xs bg-indigo-600 hover:bg-indigo-700 text-white px-2.5 py-1 rounded-lg cursor-pointer transition">
+                                            ถ่ายรูป / เลือก
+                                            <input type="file" id="sale-photo-input" accept="image/*" capture="environment" onchange="handlePhotoUpload(this, 'sale')" class="hidden">
+                                        </label>
+                                    </div>
+                                    <div id="sale-photo-preview-wrap" class="hidden flex items-center gap-2 mt-1">
+                                        <img id="sale-photo-preview" src="" alt="Preview" class="w-12 h-12 rounded-lg object-cover border border-slate-300">
+                                        <div class="flex-1 min-w-0">
+                                            <div id="sale-photo-size" class="text-[11px] text-emerald-700 font-medium truncate"></div>
+                                            <button type="button" onclick="clearPhoto('sale')" class="text-xs text-red-500 hover:underline">ลบรูป</button>
+                                        </div>
+                                    </div>
+                                    <div id="sale-photo-empty" class="text-xs text-slate-500">ยังไม่ได้แนบรูปถ่าย (บีบอัดอัตโนมัติ)</div>
+                                </div>
+                            </div>
+
+                            <!-- Voice Note -->
+                            <div>
+                                <label class="block text-xs font-medium text-slate-600 mb-1.5">หมายเหตุการขาย (พิมพ์หรือกดไมค์พูด)</label>
+                                <div class="flex gap-2">
+                                    <textarea id="sale-note" rows="2" placeholder="เช่น ลูกค้าขอส่งของวันพุธเช้า, วางบิลสิ้นเดือน..." class="flex-1 px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 outline-none"></textarea>
+                                    <button type="button" onclick="startVoiceInput('sale-note', this)" title="พูดหมายเหตุภาษาไทย" class="px-4 bg-rose-50 hover:bg-rose-100 text-rose-600 rounded-xl border border-rose-200 transition self-stretch flex items-center justify-center">
+                                        <i class="fa-solid fa-microphone text-lg"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Right Column: Bill Summary Cart -->
+                    <div class="lg:col-span-1">
+                        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm sticky top-20 space-y-4">
+                            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                                <h3 class="font-bold text-slate-800 flex items-center gap-2">
+                                    <i class="fa-solid fa-receipt text-blue-600"></i> สรุปรายการในบิล
+                                </h3>
+                                <span id="cart-count-badge" class="bg-blue-100 text-blue-700 text-xs font-bold px-2.5 py-0.5 rounded-full">0 รายการ</span>
+                            </div>
+
+                            <div id="cart-items-list" class="space-y-3 max-h-80 overflow-y-auto pr-1">
+                                <div class="text-center py-8 text-slate-400 text-sm">
+                                    <i class="fa-solid fa-basket-shopping text-3xl mb-2 opacity-40"></i>
+                                    <p>ยังไม่มีสินค้าในบิล</p>
+                                </div>
+                            </div>
+
+                            <div class="border-t border-slate-100 pt-3 space-y-2">
+                                <div class="flex justify-between text-sm text-slate-600">
+                                    <span>จำนวนของแถมรวม</span>
+                                    <span id="cart-total-freebies" class="font-medium text-amber-600">0 รายการ</span>
+                                </div>
+                                <div class="flex justify-between items-baseline">
+                                    <span class="font-bold text-slate-800">ยอดสุทธิรวม</span>
+                                    <span id="cart-grand-total" class="text-2xl font-bold text-blue-600">฿0.00</span>
+                                </div>
+                            </div>
+
+                            <button type="button" onclick="saveSaleBill()" class="w-full py-3.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-xl font-bold text-sm shadow-md shadow-blue-500/25 flex items-center justify-center gap-2 transition active:scale-95">
+                                <i class="fa-solid fa-floppy-disk"></i> บันทึกบิลการขาย
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ==================== 3. WEEKLY SCHEDULE VIEW ==================== -->
+            <section id="view-schedule" class="view-section hidden fade-in space-y-5">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                        <h2 class="text-xl md:text-2xl font-bold text-slate-800">ตารางเยี่ยมลูกค้ารายสัปดาห์</h2>
+                        <p class="text-sm text-slate-500">เลือกดูตามวัน เช็คอินหน้างาน นำทาง Google Maps หรือเพิ่มลง Google Calendar</p>
+                    </div>
+                    <button onclick="openCustomerModal()" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2.5 rounded-xl text-sm font-medium shadow-sm flex items-center gap-2 self-start sm:self-auto transition">
+                        <i class="fa-solid fa-plus"></i> เพิ่มลูกค้าใหม่
+                    </button>
+                </div>
+
+                <!-- Day Selector Tabs -->
+                <div id="schedule-day-tabs" class="flex gap-2 overflow-x-auto pb-2">
+                    <!-- Rendered Mon-Sun -->
+                </div>
+
+                <!-- Scheduled Customers Grid -->
+                <div id="schedule-list-container" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <!-- Rendered dynamically -->
+                </div>
+            </section>
+
+            <!-- ==================== 4. CUSTOMERS CRM VIEW ==================== -->
+            <section id="view-customers" class="view-section hidden fade-in space-y-5">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <h2 class="text-xl md:text-2xl font-bold text-slate-800">ฐานข้อมูลลูกค้า (CRM)</h2>
+                        <p class="text-sm text-slate-500">จัดการรายละเอียดร้านค้า พิกัด GPS รอบเยี่ยม และซิงค์ Google Calendar</p>
+                    </div>
+                    <button onclick="openCustomerModal()" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2.5 rounded-xl text-sm font-medium shadow-sm flex items-center gap-2 self-start sm:self-auto transition">
+                        <i class="fa-solid fa-store"></i> เพิ่มลูกค้าใหม่
+                    </button>
+                </div>
+
+                <!-- Search & Filter Bar -->
+                <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm flex flex-col sm:flex-row gap-3">
+                    <div class="relative flex-1">
+                        <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-3 text-slate-400 text-sm"></i>
+                        <input type="text" id="crm-search" oninput="renderCustomersList()" placeholder="ค้นหาชื่อร้าน, ผู้ติดต่อ, เบอร์โทร, ประเภทกิจการ..." class="w-full pl-10 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+                    <select id="crm-freq-filter" onchange="renderCustomersList()" class="px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:ring-2 focus:ring-blue-500">
+                        <option value="all">ทุกรอบเยี่ยม</option>
+                        <option value="daily">เข้าทุกวัน</option>
+                        <option value="weekly_1">อาทิตย์ละ 1 ครั้ง</option>
+                        <option value="weekly_2">อาทิตย์ละ 2 ครั้ง</option>
+                        <option value="weekly_3">อาทิตย์ละ 3 ครั้ง</option>
+                    </select>
+                </div>
+
+                <!-- Customers Grid -->
+                <div id="customers-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    <!-- Rendered dynamically -->
+                </div>
+            </section>
+
+            <!-- ==================== 5. SALES HISTORY & EXPORT VIEW ==================== -->
+            <section id="view-history" class="view-section hidden fade-in space-y-5">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <h2 class="text-xl md:text-2xl font-bold text-slate-800">ประวัติการขาย & ส่งออกรายงาน</h2>
+                        <p class="text-sm text-slate-500">ตรวจสอบบิลย้อนหลัง กรองตามประเภทราคา และส่งออกไฟล์ CSV (เปิดใน Excel ได้ทันที)</p>
+                    </div>
+                    <button onclick="exportSalesCSV()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2.5 rounded-xl text-sm font-medium shadow-sm flex items-center gap-2 self-start sm:self-auto transition">
+                        <i class="fa-solid fa-file-csv"></i> ส่งออกรายงาน CSV
+                    </button>
+                </div>
+
+                <!-- Filter Bar -->
+                <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div class="relative">
+                        <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-3 text-slate-400 text-sm"></i>
+                        <input type="text" id="history-search" oninput="renderSalesHistory()" placeholder="ค้นหาชื่อร้าน หรือสินค้า..." class="w-full pl-10 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+                    <select id="history-price-filter" onchange="renderSalesHistory()" class="px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:ring-2 focus:ring-blue-500">
+                        <option value="all">ทุกประเภทราคา</option>
+                        <option value="normal">ราคาปกติ</option>
+                        <option value="credit">ราคาเครดิต</option>
+                        <option value="promo">ราคาโปรโมชั่น</option>
+                    </select>
+                    <select id="history-week-filter" onchange="renderSalesHistory()" class="px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:ring-2 focus:ring-blue-500">
+                        <option value="week">เฉพาะสัปดาห์นี้</option>
+                        <option value="all">ทั้งหมดทุกสัปดาห์</option>
+                    </select>
+                </div>
+
+                <!-- Sales Table -->
+                <div class="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-50 border-b border-slate-100 text-xs font-semibold text-slate-600">
+                                    <th class="p-3.5">วัน-เวลา</th>
+                                    <th class="p-3.5">ร้านค้า</th>
+                                    <th class="p-3.5">รายการสินค้า</th>
+                                    <th class="p-3.5">ประเภทราคา</th>
+                                    <th class="p-3.5 text-right">ยอดสุทธิ</th>
+                                    <th class="p-3.5 text-center">จัดการ</th>
+                                </tr>
+                            </thead>
+                            <tbody id="history-table-body" class="divide-y divide-slate-100 text-sm">
+                                <!-- Rendered dynamically -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ==================== 6. SETTINGS & CLOUD SYNC VIEW ==================== -->
+            <section id="view-settings" class="view-section hidden fade-in space-y-6">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                        <h2 class="text-xl md:text-2xl font-bold text-slate-800">ตั้งค่า & ซิงค์ข้อมูล (Cloud ROOT)</h2>
+                        <p class="text-sm text-slate-500">เชื่อมต่อ Google Sheets / Google Drive ส่วนตัวของพนักงาน และสำรองข้อมูล JSON</p>
+                    </div>
+                    <div id="settings-sync-badge" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100 text-slate-600 text-xs font-medium self-start sm:self-auto">
+                        <span class="w-2 h-2 rounded-full bg-slate-400"></span> ยังไม่ได้เชื่อมต่อ Google Sheets
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <!-- Left 2 cols: Google Apps Script Sync -->
+                    <div class="lg:col-span-2 space-y-5">
+                        <div class="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm space-y-4">
+                            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                                <h3 class="font-bold text-slate-800 flex items-center gap-2">
+                                    <i class="fa-brands fa-google-drive text-emerald-600 text-lg"></i>
+                                    เชื่อมต่อ Google Sheets & Drive ROOT ส่วนตัว
+                                </h3>
+                                <span id="last-sync-label" class="text-[11px] text-slate-400">ซิงค์ล่าสุด: -</span>
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                                <div>
+                                    <label class="block text-xs font-medium text-slate-600 mb-1">ชื่อพนักงานขาย</label>
+                                    <input type="text" id="set-emp-name" placeholder="เช่น นายสมศักดิ์ ขยันขาย" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:ring-2 focus:ring-blue-500">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-medium text-slate-600 mb-1">รหัสพนักงาน (ใช้แยกโฟลเดอร์ ROOT)</label>
+                                    <input type="text" id="set-emp-id" placeholder="เช่น EMP001" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:ring-2 focus:ring-blue-500">
+                                </div>
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-medium text-slate-600 mb-1">Google Apps Script Web App URL ส่วนตัว</label>
+                                <input type="url" id="set-gas-url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:ring-2 focus:ring-blue-500 font-mono text-xs">
+                                <p class="text-[11px] text-slate-400 mt-1">พนักงานแต่ละคนนำโค้ด <code>Code.gs</code> ไป Deploy ในบัญชี Google ของตนเอง เพื่อให้ข้อมูลเก็บแยกใน Google Drive ROOT ของแต่ละคนอย่างปลอดภัย</p>
+                            </div>
+
+                            <div class="flex items-center justify-between p-3.5 bg-blue-50/60 rounded-xl border border-blue-100">
+                                <div>
+                                    <div class="text-sm font-semibold text-blue-900">ซิงค์อัตโนมัติเมื่อบันทึกข้อมูล (Auto-Sync)</div>
+                                    <div class="text-xs text-blue-700/80">ส่งข้อมูลขึ้น Google Sheets อัตโนมัติทุกครั้งที่เพิ่มลูกค้า เปิดบิล หรือเช็คอิน</div>
+                                </div>
+                                <label class="relative inline-flex items-center cursor-pointer shrink-0 ml-3">
+                                    <input type="checkbox" id="set-auto-sync" onchange="saveSettingsConfig()" class="sr-only peer">
+                                    <div class="w-11 h-6 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
+                                </label>
+                            </div>
+
+                            <div class="flex flex-wrap gap-2.5 pt-1">
+                                <button type="button" onclick="saveSettingsConfig(true)" class="px-4 py-2.5 bg-slate-800 hover:bg-slate-900 text-white rounded-xl text-xs font-semibold transition flex items-center gap-1.5">
+                                    <i class="fa-solid fa-floppy-disk"></i> บันทึกการตั้งค่า
+                                </button>
+                                <button type="button" onclick="testGasConnection()" class="px-4 py-2.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-xl text-xs font-semibold transition flex items-center gap-1.5">
+                                    <i class="fa-solid fa-plug-circle-check"></i> ทดสอบการเชื่อมต่อ
+                                </button>
+                                <button type="button" onclick="copyGasCode()" class="px-4 py-2.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-xl text-xs font-semibold transition flex items-center gap-1.5">
+                                    <i class="fa-solid fa-copy"></i> คัดลอกโค้ด Apps Script (Code.gs)
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Right col: JSON Backup/Restore & LocalStorage Meter -->
+                    <div class="space-y-5">
+                        <!-- Backup & Restore JSON -->
+                        <div class="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm space-y-4">
+                            <h3 class="font-bold text-slate-800 flex items-center gap-2">
+                                <i class="fa-solid fa-file-shield text-blue-600"></i> สำรอง & กู้คืนข้อมูล (JSON)
+                            </h3>
+                            <p class="text-xs text-slate-500 leading-relaxed">
+                                ส่งออกข้อมูลลูกค้า ประวัติการขาย การเช็คอิน และการตั้งค่าทั้งหมดเก็บเป็นไฟล์ <code>.json</code> เพื่อสำรองไว้ในเครื่องหรือย้ายข้ามอุปกรณ์ได้ทันที
+                            </p>
+                            <div class="space-y-2.5">
+                                <button type="button" onclick="exportBackupJSON()" class="w-full py-2.5 px-4 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition">
+                                    <i class="fa-solid fa-download"></i> สำรองข้อมูลทั้งหมด (Export JSON)
+                                </button>
+                                <label class="w-full py-2.5 px-4 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-xl text-xs font-bold flex items-center justify-center gap-2 cursor-pointer transition">
+                                    <i class="fa-solid fa-upload"></i> กู้คืนข้อมูล (Import JSON)
+                                    <input type="file" id="import-json-input" accept=".json,application/json" onchange="importBackupJSON(this)" class="hidden">
+                                </label>
+                            </div>
+                        </div>
+
+                        <!-- LocalStorage Usage Meter -->
+                        <div class="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm space-y-3">
+                            <div class="flex items-center justify-between">
+                                <h3 class="font-bold text-slate-800 text-sm flex items-center gap-2">
+                                    <i class="fa-solid fa-hard-drive text-slate-600"></i> พื้นที่จัดเก็บในเครื่อง
+                                </h3>
+                                <span id="storage-percent-text" class="text-xs font-bold text-blue-600">0%</span>
+                            </div>
+                            <div class="w-full bg-slate-100 rounded-full h-3 overflow-hidden">
+                                <div id="storage-progress-bar" class="bg-blue-600 h-3 rounded-full transition-all duration-500" style="width: 0%"></div>
+                            </div>
+                            <div class="flex justify-between text-[11px] text-slate-500">
+                                <span id="storage-used-text">ใช้งานไป 0 KB</span>
+                                <span>ขีดจำกัด ~5,120 KB (5 MB)</span>
+                            </div>
+                            <p class="text-[11px] text-slate-400">
+                                <i class="fa-solid fa-compress text-emerald-500 mr-1"></i> ระบบบีบอัดรูปภาพอัตโนมัติ (สูงสุด 800px, JPEG 65%) ช่วยประหยัดพื้นที่ได้มากกว่า 85%
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+        </main>
+
+        <!-- Mobile Bottom Navigation Bar -->
+        <nav class="md:hidden fixed bottom-0 inset-x-0 bg-white border-t border-slate-200 z-40 px-2 py-1.5 flex justify-around items-center shadow-[0_-4px_12px_rgba(0,0,0,0.05)]" id="mobile-nav">
+            <button onclick="switchTab('dashboard')" data-tab="dashboard" class="mobile-nav-btn flex flex-col items-center justify-center py-1 px-2 rounded-xl text-[11px] font-medium transition">
+                <i class="fa-solid fa-house text-lg mb-0.5"></i> หน้าหลัก
+            </button>
+            <button onclick="switchTab('record')" data-tab="record" class="mobile-nav-btn flex flex-col items-center justify-center py-1 px-2 rounded-xl text-[11px] font-medium transition">
+                <i class="fa-solid fa-cart-plus text-lg mb-0.5"></i> ขายของ
+            </button>
+            <button onclick="switchTab('schedule')" data-tab="schedule" class="mobile-nav-btn flex flex-col items-center justify-center py-1 px-2 rounded-xl text-[11px] font-medium transition">
+                <i class="fa-solid fa-calendar-check text-lg mb-0.5"></i> ตารางเยี่ยม
+            </button>
+            <button onclick="switchTab('customers')" data-tab="customers" class="mobile-nav-btn flex flex-col items-center justify-center py-1 px-2 rounded-xl text-[11px] font-medium transition">
+                <i class="fa-solid fa-store text-lg mb-0.5"></i> ลูกค้า
+            </button>
+            <button onclick="switchTab('history')" data-tab="history" class="mobile-nav-btn flex flex-col items-center justify-center py-1 px-2 rounded-xl text-[11px] font-medium transition">
+                <i class="fa-solid fa-clock-rotate-left text-lg mb-0.5"></i> ประวัติ
+            </button>
+        </nav>
+    </div>
+
+    <!-- ==================== MODALS ==================== -->
+
+    <!-- 1. Add / Edit Customer Modal -->
+    <div id="customer-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl w-full max-w-2xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden fade-in">
+            <div class="p-4 md:p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
+                <h3 class="font-bold text-lg text-slate-800" id="customer-modal-title">เพิ่มข้อมูลลูกค้าใหม่</h3>
+                <button onclick="closeCustomerModal()" class="w-8 h-8 rounded-full hover:bg-slate-200 flex items-center justify-center text-slate-500 transition">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            
+            <div class="p-4 md:p-6 overflow-y-auto space-y-4">
+                <input type="hidden" id="cust-id">
+                
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">ชื่อร้าน / บริษัท *</label>
+                        <input type="text" id="cust-name" placeholder="เช่น ร้านสมชายการค้า" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">ชื่อผู้ติดต่อ</label>
+                        <input type="text" id="cust-contact" placeholder="เช่น คุณสมชาย" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">เบอร์โทรศัพท์</label>
+                        <input type="tel" id="cust-phone" placeholder="08x-xxx-xxxx" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">Line ID</label>
+                        <input type="text" id="cust-line" placeholder="@lineid" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">ประเภทกิจการ</label>
+                        <select id="cust-type" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none">
+                            <option value="ร้านโชห่วย / ค้าปลีก">ร้านโชห่วย / ค้าปลีก</option>
+                            <option value="ร้านค้าส่ง / ยี่ปั๊ว">ร้านค้าส่ง / ยี่ปั๊ว</option>
+                            <option value="มินิมาร์ท / ซูเปอร์มาร์เก็ต">มินิมาร์ท / ซูเปอร์มาร์เก็ต</option>
+                            <option value="ร้านอาหาร / คาเฟ่">ร้านอาหาร / คาเฟ่</option>
+                            <option value="โรงแรม / รีสอร์ท">โรงแรม / รีสอร์ท</option>
+                            <option value="อื่นๆ">อื่นๆ</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">ที่อยู่ร้าน</label>
+                        <input type="text" id="cust-address" placeholder="เลขที่ ถนน ตำบล อำเภอ จังหวัด" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+                </div>
+
+                <!-- Visit Frequency & Days -->
+                <div class="p-4 bg-blue-50/60 rounded-xl border border-blue-100 space-y-3">
+                    <div>
+                        <label class="block text-xs font-bold text-blue-900 mb-1.5"><i class="fa-solid fa-calendar-days mr-1"></i> กำหนดรอบเยี่ยมลูกค้า</label>
+                        <select id="cust-freq" onchange="handleFreqChange()" class="w-full px-3.5 py-2 bg-white border border-blue-200 rounded-xl text-sm font-medium outline-none">
+                            <option value="daily">เข้าทุกวัน (จันทร์ - อาทิตย์)</option>
+                            <option value="weekly_1">อาทิตย์ละ 1 ครั้ง</option>
+                            <option value="weekly_2">อาทิตย์ละ 2 ครั้ง</option>
+                            <option value="weekly_3">อาทิตย์ละ 3 ครั้ง</option>
+                        </select>
+                    </div>
+                    <div id="cust-days-wrap">
+                        <label class="block text-xs font-medium text-blue-800 mb-1.5">เลือกวันในสัปดาห์ที่เข้าเยี่ยม</label>
+                        <div class="flex flex-wrap gap-2" id="cust-days-checkboxes">
+                            <!-- Rendered Mon-Sun -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- GPS & Photo -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div class="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-semibold text-slate-700">พิกัด GPS ร้านค้า</span>
+                            <button type="button" onclick="captureGPS('cust')" class="text-xs bg-blue-600 text-white px-2.5 py-1 rounded-lg">ดึงพิกัด</button>
+                        </div>
+                        <div id="cust-gps-display" class="text-xs text-slate-500 truncate">ยังไม่ได้ระบุพิกัด</div>
+                        <button type="button" onclick="setDemoGPS('cust')" class="text-[11px] text-blue-600 hover:underline">ใช้พิกัดจำลอง (Demo)</button>
+                    </div>
+                    <div class="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-semibold text-slate-700">รูปถ่ายหน้าร้าน</span>
+                            <label class="text-xs bg-indigo-600 text-white px-2.5 py-1 rounded-lg cursor-pointer">
+                                ถ่ายรูป
+                                <input type="file" id="cust-photo-input" accept="image/*" capture="environment" onchange="handlePhotoUpload(this, 'cust')" class="hidden">
+                            </label>
+                        </div>
+                        <div id="cust-photo-preview-wrap" class="hidden flex items-center gap-2">
+                            <img id="cust-photo-preview" src="" class="w-10 h-10 rounded-lg object-cover border">
+                            <div class="flex-1 min-w-0">
+                                <div id="cust-photo-size" class="text-[10px] text-emerald-700 font-medium truncate"></div>
+                                <button type="button" onclick="clearPhoto('cust')" class="text-xs text-red-500">ลบ</button>
+                            </div>
+                        </div>
+                        <div id="cust-photo-empty" class="text-xs text-slate-500">ยังไม่มีรูปหน้าร้าน (บีบอัดอัตโนมัติ)</div>
+                    </div>
+                </div>
+
+                <!-- Notes with Mic -->
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">หมายเหตุลูกค้า (รองรับไมค์พูด)</label>
+                    <div class="flex gap-2">
+                        <textarea id="cust-note" rows="2" placeholder="เช่น เวลาเปิด-ปิดร้าน, สินค้าที่ชอบสั่ง..." class="flex-1 px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none"></textarea>
+                        <button type="button" onclick="startVoiceInput('cust-note', this)" class="px-3.5 bg-rose-50 hover:bg-rose-100 text-rose-600 rounded-xl border border-rose-200">
+                            <i class="fa-solid fa-microphone"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="p-4 border-t border-slate-100 bg-slate-50 flex justify-end gap-2">
+                <button onclick="closeCustomerModal()" class="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-200 transition">ยกเลิก</button>
+                <button onclick="saveCustomer()" class="px-5 py-2.5 rounded-xl text-sm font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-sm transition">บันทึกข้อมูลลูกค้า</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 2. Barcode / QR Scanner Modal -->
+    <div id="scanner-modal" class="fixed inset-0 bg-slate-900/75 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl w-full max-w-md overflow-hidden shadow-2xl fade-in">
+            <div class="p-4 border-b border-slate-100 flex items-center justify-between">
+                <h3 class="font-bold text-slate-800 flex items-center gap-2">
+                    <i class="fa-solid fa-barcode text-indigo-600"></i> สแกนบาร์โค้ด / QR สินค้า
+                </h3>
+                <button onclick="closeScannerModal()" class="w-8 h-8 rounded-full hover:bg-slate-100 flex items-center justify-center text-slate-500">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div class="p-4 space-y-4">
+                <div id="qr-reader" class="w-full rounded-xl overflow-hidden bg-slate-900 min-h-[240px] flex items-center justify-center text-white text-xs">
+                    กำลังเปิดกล้อง...
+                </div>
+                <p id="scanner-status" class="text-xs text-center text-slate-500">นำกล้องส่องไปที่บาร์โค้ดหรือ QR Code สินค้า</p>
+                <div class="pt-2 border-t border-slate-100">
+                    <button type="button" onclick="simulateBarcodeScan()" class="w-full py-2.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-semibold text-sm rounded-xl border border-indigo-200 transition">
+                        <i class="fa-solid fa-wand-magic-sparkles mr-1"></i> จำลองการสแกน (Demo Scan)
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 3. Bill Detail Modal -->
+    <div id="bill-detail-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl w-full max-w-lg max-h-[85vh] flex flex-col shadow-2xl overflow-hidden fade-in">
+            <div class="p-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+                <h3 class="font-bold text-slate-800">รายละเอียดบิลการขาย</h3>
+                <button onclick="document.getElementById('bill-detail-modal').classList.add('hidden')" class="w-8 h-8 rounded-full hover:bg-slate-200 flex items-center justify-center text-slate-500">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div id="bill-detail-content" class="p-5 overflow-y-auto space-y-4 text-sm"></div>
+        </div>
+    </div>
+
+    <!-- 4. Custom Confirm Modal (Replaces window.confirm) -->
+    <div id="confirm-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl w-full max-w-sm p-5 shadow-2xl space-y-4 fade-in">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-full bg-red-100 text-red-600 flex items-center justify-center shrink-0">
+                    <i class="fa-solid fa-triangle-exclamation"></i>
+                </div>
+                <div>
+                    <h4 class="font-bold text-slate-800" id="confirm-title">ยืนยันการทำรายการ</h4>
+                    <p class="text-xs text-slate-500 mt-0.5" id="confirm-message">คุณแน่ใจหรือไม่?</p>
+                </div>
+            </div>
+            <div class="flex justify-end gap-2 pt-2">
+                <button onclick="closeConfirmModal()" class="px-4 py-2 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-100">ยกเลิก</button>
+                <button id="confirm-ok-btn" class="px-4 py-2 rounded-xl text-xs font-bold bg-red-600 hover:bg-red-700 text-white">ยืนยัน</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="fixed top-4 right-4 z-[60] space-y-2 max-w-xs w-full pointer-events-none"></div>
+
+    <!-- ==================== APPLICATION SCRIPT (MODULE) ==================== -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // ==================== GLOBAL STATE ====================
+        const DAYS_TH = [
+            { id: 1, short: 'จ.', full: 'วันจันทร์', ics: 'MO' },
+            { id: 2, short: 'อ.', full: 'วันอังคาร', ics: 'TU' },
+            { id: 3, short: 'พ.', full: 'วันพุธ', ics: 'WE' },
+            { id: 4, short: 'พฤ.', full: 'วันพฤหัสบดี', ics: 'TH' },
+            { id: 5, short: 'ศ.', full: 'วันศุกร์', ics: 'FR' },
+            { id: 6, short: 'ส.', full: 'วันเสาร์', ics: 'SA' },
+            { id: 0, short: 'อา.', full: 'วันอาทิตย์', ics: 'SU' }
+        ];
+
+        const FREQ_LABELS = {
+            daily: 'เข้าทุกวัน',
+            weekly_1: 'อาทิตย์ละ 1 ครั้ง',
+            weekly_2: 'อาทิตย์ละ 2 ครั้ง',
+            weekly_3: 'อาทิตย์ละ 3 ครั้ง'
+        };
+
+        let appState = {
+            customers: [],
+            sales: [],
+            checkins: [], // { id, customerId, dateStr, timestamp, lat, lng }
+            cart: [],
+            saleGPS: null,
+            salePhoto: null,
+            custGPS: null,
+            custPhoto: null,
+            selectedScheduleDay: new Date().getDay(),
+            isOnlineMode: false,
+            userId: null,
+            db: null,
+            appId: typeof __app_id !== 'undefined' ? __app_id : 'salespro-weekly',
+            settings: {
+                empName: '',
+                empId: '',
+                gasUrl: '',
+                autoSync: false,
+                lastSync: ''
+            }
+        };
+
+        const LOCAL_STORAGE_KEY = 'salespro_weekly_data_v2';
+        const LOCAL_SETTINGS_KEY = 'salespro_weekly_settings_v2';
+
+        let html5QrCode = null;
+        let scannerTargetInputId = null;
+        let confirmCallback = null;
+
+        function getSampleData() {
+            const today = new Date();
+            const getOffsetDate = (daysAgo) => {
+                const d = new Date();
+                d.setDate(d.getDate() - daysAgo);
+                return d.toISOString();
+            };
+            const todayStr = today.toISOString().split('T')[0];
+
+            const sampleCustomers = [
+                {
+                    id: 'cust_1',
+                    name: 'ร้านสมชายการค้า (โชห่วย)',
+                    contact: 'คุณสมชาย ใจดี',
+                    phone: '081-234-5678',
+                    lineId: '@somchai_shop',
+                    type: 'ร้านโชห่วย / ค้าปลีก',
+                    address: '123 ถ.สุขุมวิท ต.คลองขุด อ.ท่าใหม่ จ.จันทบุรี',
+                    freq: 'weekly_2',
+                    days: [1, 4], // จันทร์, พฤหัส
+                    lat: 12.6113,
+                    lng: 102.1038,
+                    photo: '',
+                    note: 'สั่งน้ำดื่มและเครื่องดื่มชูกำลังเป็นประจำ ชอบรับของช่วงเช้า'
+                },
+                {
+                    id: 'cust_2',
+                    name: 'เจ๊นก ค้าส่งมินิมาร์ท',
+                    contact: 'คุณนก',
+                    phone: '089-876-5432',
+                    lineId: 'jaenok_wholesale',
+                    type: 'ร้านค้าส่ง / ยี่ปั๊ว',
+                    address: '45/2 ตลาดน้ำพุ อ.เมือง จ.จันทบุรี',
+                    freq: 'daily',
+                    days: [1, 2, 3, 4, 5, 6, 0],
+                    lat: 12.6095,
+                    lng: 102.1072,
+                    photo: '',
+                    note: 'ลูกค้าเกรด A เน้นราคาเครดิต 30 วัน และโปรโมชั่นแถมยกลัง'
+                },
+                {
+                    id: 'cust_3',
+                    name: 'ครัวคุณป้า ซีฟู้ด',
+                    contact: 'ป้าแดง',
+                    phone: '086-555-1234',
+                    lineId: 'khunpa_seafood',
+                    type: 'ร้านอาหาร / คาเฟ่',
+                    address: '88 หาดเจ้าหลาว อ.ท่าใหม่ จ.จันทบุรี',
+                    freq: 'weekly_3',
+                    days: [1, 3, 5], // จันทร์, พุธ, ศุกร์
+                    lat: 12.5364,
+                    lng: 101.9367,
+                    photo: '',
+                    note: 'สั่งเครื่องปรุง ซอส และน้ำแข็งโซดาทุกต้นสัปดาห์และก่อนวันหยุด'
+                },
+                {
+                    id: 'cust_4',
+                    name: 'ทวีทรัพย์ ซูเปอร์สโตร์',
+                    contact: 'คุณทวี',
+                    phone: '082-999-8877',
+                    lineId: '@taweesub',
+                    type: 'มินิมาร์ท / ซูเปอร์มาร์เก็ต',
+                    address: '202 ถ.รักศักดิ์ชมูล อ.เมือง จ.จันทบุรี',
+                    freq: 'weekly_1',
+                    days: [2], // อังคาร
+                    lat: 12.6251,
+                    lng: 102.1120,
+                    photo: '',
+                    note: 'วางบิลทุกวันอังคาร ชอบสินค้าจัดโปรโมชั่น'
+                }
+            ];
+
+            const sampleSales = [
+                {
+                    id: 'sale_1',
+                    customerId: 'cust_2',
+                    customerName: 'เจ๊นก ค้าส่งมินิมาร์ท',
+                    date: getOffsetDate(0),
+                    items: [
+                        { name: 'น้ำดื่มบริสุทธิ์ 600 มล.', qty: 20, unit: 'แพ็ค', priceType: 'credit', price: 42, creditDays: 30, total: 840, freebieName: 'น้ำดื่ม 600 มล.', freebieQty: 2, freebieUnit: 'แพ็ค' },
+                        { name: 'กาแฟกระป๋อง เอสเปรสโซ่', qty: 5, unit: 'ลัง', priceType: 'credit', price: 410, creditDays: 30, total: 2050, freebieName: '', freebieQty: 0, freebieUnit: '' }
+                    ],
+                    grandTotal: 2890,
+                    primaryPriceType: 'credit',
+                    freebieCount: 1,
+                    gps: { lat: 12.6095, lng: 102.1072 },
+                    photo: '',
+                    note: 'ส่งของเรียบร้อย วางบิลเครดิต 30 วัน'
+                },
+                {
+                    id: 'sale_2',
+                    customerId: 'cust_1',
+                    customerName: 'ร้านสมชายการค้า (โชห่วย)',
+                    date: getOffsetDate(0),
+                    items: [
+                        { name: 'บะหมี่กึ่งสำเร็จรูป รสต้มยำกุ้ง', qty: 4, unit: 'ลัง', priceType: 'promo', price: 175, creditDays: 0, total: 700, freebieName: 'ชามเซรามิก', freebieQty: 1, freebieUnit: 'ชิ้น' }
+                    ],
+                    grandTotal: 700,
+                    primaryPriceType: 'promo',
+                    freebieCount: 1,
+                    gps: { lat: 12.6113, lng: 102.1038 },
+                    photo: '',
+                    note: 'โปรโมชั่นประจำเดือน'
+                },
+                {
+                    id: 'sale_3',
+                    customerId: 'cust_3',
+                    customerName: 'ครัวคุณป้า ซีฟู้ด',
+                    date: getOffsetDate(1),
+                    items: [
+                        { name: 'น้ำปลาแท้ 700 มล.', qty: 3, unit: 'โหล', priceType: 'normal', price: 360, creditDays: 0, total: 1080, freebieName: '', freebieQty: 0, freebieUnit: '' },
+                        { name: 'โซดาขวดแก้ว', qty: 10, unit: 'ลัง', priceType: 'normal', price: 215, creditDays: 0, total: 2150, freebieName: 'แก้วน้ำสกรีนโลโก้', freebieQty: 6, freebieUnit: 'ชิ้น' }
+                    ],
+                    grandTotal: 3230,
+                    primaryPriceType: 'normal',
+                    freebieCount: 1,
+                    gps: { lat: 12.5364, lng: 101.9367 },
+                    photo: '',
+                    note: 'ชำระเงินสดหน้างาน'
+                }
+            ];
+
+            const sampleCheckins = [
+                {
+                    id: `chk_cust_2_${todayStr}`,
+                    customerId: 'cust_2',
+                    dateStr: todayStr,
+                    timestamp: new Date().toISOString(),
+                    lat: 12.6095,
+                    lng: 102.1072
+                }
+            ];
+
+            return { sampleCustomers, sampleSales, sampleCheckins };
+        }
+
+        // ==================== FIREBASE INITIALIZATION ====================
+        async function initApp() {
+            renderDayCheckboxes();
+            switchTab('dashboard');
+
+            const hasFirebaseConfig = typeof __firebase_config !== 'undefined' && __firebase_config;
+            
+            if (hasFirebaseConfig) {
+                try {
+                    const firebaseConfig = JSON.parse(__firebase_config);
+                    const app = initializeApp(firebaseConfig);
+                    const auth = getAuth(app);
+                    const db = getFirestore(app);
+                    appState.db = db;
+
+                    // RULE 3: Auth before queries
+                    let userCred;
+                    if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                        userCred = await signInWithCustomToken(auth, __initial_auth_token);
+                    } else {
+                        userCred = await signInAnonymously(auth);
+                    }
+
+                    appState.userId = userCred.user.uid;
+                    appState.isOnlineMode = true;
+                    updateSyncUI(true, appState.userId);
+                    setupFirestoreListeners();
+                } catch (err) {
+                    console.error("Firebase init error, falling back to local mode:", err);
+                    loadLocalFallback();
+                }
+            } else {
+                loadLocalFallback();
+            }
+        }
+
+        function setupFirestoreListeners() {
+            if (!appState.db || !appState.userId) return;
+            ['customers', 'sales', 'checkins'].forEach(colName => {
+                const colRef = collection(appState.db, 'artifacts', appState.appId, 'users', appState.userId, colName);
+                onSnapshot(colRef, (snap) => {
+                    appState[colName] = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+                    refreshAllViews();
+                }, (err) => {
+                    console.error(`Firestore listener error (${colName}):`, err);
+                });
+            });
+        }
+
+        function loadLocalFallback() {
+            const savedData = localStorage.getItem(LOCAL_STORAGE_KEY);
+            if (savedData) {
+                try {
+                    const parsed = JSON.parse(savedData);
+                    appState.customers = parsed.customers || [];
+                    appState.sales = parsed.sales || [];
+                    appState.checkins = parsed.checkins || [];
+                } catch (e) {
+                    const { sampleCustomers, sampleSales, sampleCheckins } = getSampleData();
+                    appState.customers = sampleCustomers;
+                    appState.sales = sampleSales;
+                    appState.checkins = sampleCheckins;
+                }
+            } else {
+                const { sampleCustomers, sampleSales, sampleCheckins } = getSampleData();
+                appState.customers = sampleCustomers;
+                appState.sales = sampleSales;
+                appState.checkins = sampleCheckins;
+                persistToLocalStorage();
+            }
+            loadSettingsConfig();
+            appState.isOnlineMode = false;
+            updateSyncUI(!!appState.settings.gasUrl);
+            refreshAllViews();
+            updateStorageMeter();
+        }
+
+        function persistToLocalStorage() {
+            try {
+                const payload = {
+                    customers: appState.customers,
+                    sales: appState.sales,
+                    checkins: appState.checkins
+                };
+                localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(payload));
+                updateStorageMeter();
+            } catch (e) {
+                showToast('พื้นที่ LocalStorage เต็ม! กรุณาซิงค์ขึ้น Cloud หรือสำรองไฟล์ JSON', 'error');
+            }
+        }
+
+        function loadSettingsConfig() {
+            try {
+                const saved = localStorage.getItem(LOCAL_SETTINGS_KEY);
+                if (saved) {
+                    appState.settings = { ...appState.settings, ...JSON.parse(saved) };
+                }
+            } catch (e) {}
+            const empNameEl = document.getElementById('set-emp-name');
+            const empIdEl = document.getElementById('set-emp-id');
+            const gasUrlEl = document.getElementById('set-gas-url');
+            const autoSyncEl = document.getElementById('set-auto-sync');
+            const lastSyncEl = document.getElementById('last-sync-label');
+
+            if (empNameEl) empNameEl.value = appState.settings.empName || '';
+            if (empIdEl) empIdEl.value = appState.settings.empId || '';
+            if (gasUrlEl) gasUrlEl.value = appState.settings.gasUrl || '';
+            if (autoSyncEl) autoSyncEl.checked = !!appState.settings.autoSync;
+            if (lastSyncEl) lastSyncEl.textContent = appState.settings.lastSync ? `ซิงค์ล่าสุด: ${appState.settings.lastSync}` : 'ซิงค์ล่าสุด: -';
+        }
+
+        window.saveSettingsConfig = function(showMsg = false) {
+            appState.settings.empName = (document.getElementById('set-emp-name').value || '').trim();
+            appState.settings.empId = (document.getElementById('set-emp-id').value || '').trim();
+            appState.settings.gasUrl = (document.getElementById('set-gas-url').value || '').trim();
+            appState.settings.autoSync = document.getElementById('set-auto-sync').checked;
+            localStorage.setItem(LOCAL_SETTINGS_KEY, JSON.stringify(appState.settings));
+            updateSyncUI(!!appState.settings.gasUrl || appState.isOnlineMode, appState.settings.empId || appState.userId);
+            if (showMsg) showToast('บันทึกการตั้งค่าเรียบร้อยแล้ว', 'success');
+        };
+
+        function updateSyncUI(isOnline, uid = '') {
+            const hasGas = !!appState.settings.gasUrl;
+            const dotClass = (isOnline || hasGas) ? 'w-2.5 h-2.5 rounded-full bg-emerald-500' : 'w-2.5 h-2.5 rounded-full bg-blue-500';
+            const text = hasGas ? 'เชื่อมต่อ Google Sheets แล้ว' : (isOnline ? 'เชื่อมต่อออนไลน์แล้ว' : 'โหมดออฟไลน์ (เก็บในเครื่อง)');
+            
+            const pcDot = document.getElementById('sync-dot-pc');
+            const pcText = document.getElementById('sync-text-pc');
+            const mobDot = document.getElementById('sync-dot-mobile');
+            const mobText = document.getElementById('sync-text-mobile');
+            const uidEl = document.getElementById('user-id-display');
+            const settingsBadge = document.getElementById('settings-sync-badge');
+
+            if (pcDot) pcDot.className = dotClass;
+            if (pcText) pcText.textContent = text;
+            if (mobDot) mobDot.className = (isOnline || hasGas) ? 'w-2 h-2 rounded-full bg-emerald-500' : 'w-2 h-2 rounded-full bg-blue-500';
+            if (mobText) mobText.textContent = hasGas ? 'Cloud พร้อมใช้' : (isOnline ? 'ออนไลน์' : 'ออฟไลน์');
+            if (uidEl) uidEl.textContent = appState.settings.empId ? `พนักงาน: ${appState.settings.empId}` : (uid ? `ID: ${uid}` : 'คลิกเพื่อตั้งค่า Google Sheets');
+            if (settingsBadge) {
+                settingsBadge.innerHTML = hasGas
+                    ? `<span class="w-2 h-2 rounded-full bg-emerald-500"></span> พร้อมซิงค์ Google Sheets (${appState.settings.empId || 'ROOT'})`
+                    : `<span class="w-2 h-2 rounded-full bg-slate-400"></span> ยังไม่ได้ตั้งค่า Google Sheets URL`;
+                settingsBadge.className = hasGas
+                    ? 'inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-semibold self-start sm:self-auto'
+                    : 'inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100 text-slate-600 text-xs font-medium self-start sm:self-auto';
+            }
+        }
+
+        async function saveToStore(colName, id, data) {
+            if (appState.isOnlineMode && appState.userId && appState.db) {
+                await setDoc(doc(appState.db, 'artifacts', appState.appId, 'users', appState.userId, colName, id), data);
+            } else {
+                const arr = appState[colName];
+                const idx = arr.findIndex(x => x.id === id);
+                if (idx >= 0) arr[idx] = { id, ...data };
+                else arr.unshift({ id, ...data });
+                persistToLocalStorage();
+                refreshAllViews();
+            }
+            if (appState.settings.autoSync && appState.settings.gasUrl) {
+                syncUpToGas(true);
+            }
+        }
+
+        async function deleteFromStore(colName, id) {
+            if (appState.isOnlineMode && appState.userId && appState.db) {
+                await deleteDoc(doc(appState.db, 'artifacts', appState.appId, 'users', appState.userId, colName, id));
+            } else {
+                appState[colName] = appState[colName].filter(x => x.id !== id);
+                persistToLocalStorage();
+                refreshAllViews();
+            }
+            if (appState.settings.autoSync && appState.settings.gasUrl) {
+                syncUpToGas(true);
+            }
+        }
+
+        // ==================== GOOGLE APPS SCRIPT CLOUD SYNC ====================
+        window.testGasConnection = async function() {
+            saveSettingsConfig(false);
+            const url = appState.settings.gasUrl;
+            if (!url) return showToast('กรุณาวาง Google Apps Script Web App URL ก่อนครับ', 'error');
+
+            showToast('กำลังทดสอบการเชื่อมต่อกับ Google Drive ROOT...', 'info');
+            try {
+                const res = await fetch(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify({
+                        action: 'test',
+                        empId: appState.settings.empId || 'DEFAULT',
+                        empName: appState.settings.empName || 'พนักงานขาย'
+                    })
+                });
+                const json = await res.json();
+                if (json.status === 'ok') {
+                    Swal.fire({
+                        icon: 'success',
+                        title: 'เชื่อมต่อสำเร็จ!',
+                        html: `พร้อมเก็บข้อมูลในโฟลเดอร์ ROOT:<br><b>${json.folderName || 'SalesPro_Weekly_ROOT'}</b>`,
+                        confirmButtonText: 'ตกลง',
+                        confirmButtonColor: '#2563eb'
+                    });
+                } else {
+                    throw new Error(json.message || 'ไม่สามารถเชื่อมต่อได้');
+                }
+            } catch (err) {
+                Swal.fire({
+                    icon: 'error',
+                    title: 'เชื่อมต่อไม่สำเร็จ',
+                    text: 'กรุณาตรวจสอบ URL หรือสิทธิ์การ Deploy (ตั้งค่า Who has access เป็น Anyone)',
+                    confirmButtonText: 'รับทราบ',
+                    confirmButtonColor: '#e11d48'
+                });
+            }
+        };
+
+        window.syncUpToGas = async function(isSilent = false) {
+            saveSettingsConfig(false);
+            const url = appState.settings.gasUrl;
+            if (!url) {
+                if (!isSilent) showToast('กรุณาตั้งค่า Google Apps Script URL ก่อนซิงค์', 'error');
+                return;
+            }
+
+            if (!isSilent) showToast('กำลังซิงค์ข้อมูลขึ้น Google Sheets...', 'info');
+            try {
+                const res = await fetch(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify({
+                        action: 'sync_up',
+                        empId: appState.settings.empId || 'DEFAULT',
+                        empName: appState.settings.empName || 'พนักงานขาย',
+                        data: {
+                            customers: appState.customers,
+                            sales: appState.sales,
+                            checkins: appState.checkins
+                        }
+                    })
+                });
+                const json = await res.json();
+                if (json.status === 'ok') {
+                    const nowStr = new Date().toLocaleString('th-TH', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+                    appState.settings.lastSync = nowStr;
+                    localStorage.setItem(LOCAL_SETTINGS_KEY, JSON.stringify(appState.settings));
+                    const lastSyncEl = document.getElementById('last-sync-label');
+                    if (lastSyncEl) lastSyncEl.textContent = `ซิงค์ล่าสุด: ${nowStr}`;
+                    if (!isSilent) showToast('ซิงค์ข้อมูลขึ้น Google Sheets สำเร็จ!', 'success');
+                } else {
+                    throw new Error(json.message);
+                }
+            } catch (err) {
+                if (!isSilent) showToast('ซิงค์ขึ้น Cloud ไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตหรือ URL', 'error');
+            }
+        };
+
+        window.syncDownFromGas = async function() {
+            saveSettingsConfig(false);
+            const url = appState.settings.gasUrl;
+            if (!url) return showToast('กรุณาตั้งค่า Google Apps Script URL ก่อนดึงข้อมูล', 'error');
+
+            const confirmRes = await Swal.fire({
+                icon: 'question',
+                title: 'ดึงข้อมูลจาก Cloud?',
+                text: 'ข้อมูลล่าสุดจาก Google Sheets จะถูกนำมาอัปเดตลงในเครื่องนี้',
+                showCancelButton: true,
+                confirmButtonText: 'ดึงข้อมูลเลย',
+                cancelButtonText: 'ยกเลิก',
+                confirmButtonColor: '#2563eb'
+            });
+            if (!confirmRes.isConfirmed) return;
+
+            showToast('กำลังโหลดข้อมูลจาก Google Sheets...', 'info');
+            try {
+                const res = await fetch(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify({
+                        action: 'sync_down',
+                        empId: appState.settings.empId || 'DEFAULT'
+                    })
+                });
+                const json = await res.json();
+                if (json.status === 'ok' && json.data) {
+                    appState.customers = json.data.customers || [];
+                    appState.sales = json.data.sales || [];
+                    appState.checkins = json.data.checkins || [];
+                    persistToLocalStorage();
+                    refreshAllViews();
+                    const nowStr = new Date().toLocaleString('th-TH', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+                    appState.settings.lastSync = nowStr;
+                    localStorage.setItem(LOCAL_SETTINGS_KEY, JSON.stringify(appState.settings));
+                    document.getElementById('last-sync-label').textContent = `ซิงค์ล่าสุด: ${nowStr}`;
+                    showToast('ดึงข้อมูลจาก Cloud สำเร็จ!', 'success');
+                } else {
+                    showToast(json.message || 'ยังไม่พบข้อมูลบน Cloud', 'info');
+                }
+            } catch (err) {
+                showToast('ไม่สามารถดึงข้อมูลจาก Cloud ได้', 'error');
+            }
+        };
+
+        // ==================== JSON BACKUP & RESTORE ====================
+        window.exportBackupJSON = function() {
+            const backup = {
+                version: '2.0',
+                exportedAt: new Date().toISOString(),
+                settings: appState.settings,
+                data: {
+                    customers: appState.customers,
+                    sales: appState.sales,
+                    checkins: appState.checkins
+                }
+            };
+            const empCode = (appState.settings.empId || 'SalesPro').replace(/[^a-zA-Z0-9_-]/g, '');
+            const dateStr = new Date().toISOString().split('T')[0];
+            const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `SalesPro_Backup_${empCode}_${dateStr}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('ดาวน์โหลดไฟล์สำรองข้อมูล (.json) เรียบร้อยแล้ว', 'success');
+        };
+
+        window.importBackupJSON = function(input) {
+            const file = input.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = async (e) => {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    const dataObj = parsed.data || parsed;
+                    if (!Array.isArray(dataObj.customers) || !Array.isArray(dataObj.sales)) {
+                        throw new Error('รูปแบบไฟล์ไม่ถูกต้อง');
+                    }
+
+                    const confirmRes = await Swal.fire({
+                        icon: 'warning',
+                        title: 'ยืนยันการกู้คืนข้อมูล?',
+                        html: `พบลูกค้า <b>${dataObj.customers.length}</b> ร้าน และบิลขาย <b>${dataObj.sales.length}</b> บิล<br>ข้อมูลปัจจุบันในเครื่องจะถูกเขียนทับด้วยไฟล์นี้`,
+                        showCancelButton: true,
+                        confirmButtonText: 'ยืนยันกู้คืนข้อมูล',
+                        cancelButtonText: 'ยกเลิก',
+                        confirmButtonColor: '#d97706'
+                    });
+
+                    if (confirmRes.isConfirmed) {
+                        appState.customers = dataObj.customers || [];
+                        appState.sales = dataObj.sales || [];
+                        appState.checkins = dataObj.checkins || [];
+                        if (parsed.settings) {
+                            appState.settings = { ...appState.settings, ...parsed.settings };
+                            localStorage.setItem(LOCAL_SETTINGS_KEY, JSON.stringify(appState.settings));
+                            loadSettingsConfig();
+                        }
+                        persistToLocalStorage();
+                        refreshAllViews();
+                        showToast('กู้คืนข้อมูลจากไฟล์ JSON เรียบร้อยแล้ว!', 'success');
+                    }
+                } catch (err) {
+                    showToast('ไฟล์ JSON ไม่ถูกต้องหรือไม่สามารถอ่านได้', 'error');
+                } finally {
+                    input.value = '';
+                }
+            };
+            reader.readAsText(file);
+        };
+
+        // ==================== LOCALSTORAGE USAGE METER ====================
+        function updateStorageMeter() {
+            let totalBytes = 0;
+            for (let key in localStorage) {
+                if (localStorage.hasOwnProperty(key)) {
+                    totalBytes += (localStorage[key].length + key.length) * 2;
+                }
+            }
+            const usedKB = totalBytes / 1024;
+            const maxKB = 5120; // 5 MB standard quota
+            const pct = Math.min((usedKB / maxKB) * 100, 100);
+
+            const bar = document.getElementById('storage-progress-bar');
+            const pctText = document.getElementById('storage-percent-text');
+            const usedText = document.getElementById('storage-used-text');
+
+            if (bar) {
+                bar.style.width = `${pct.toFixed(1)}%`;
+                bar.className = pct > 80 ? 'bg-rose-500 h-3 rounded-full transition-all duration-500' : (pct > 60 ? 'bg-amber-500 h-3 rounded-full transition-all duration-500' : 'bg-blue-600 h-3 rounded-full transition-all duration-500');
+            }
+            if (pctText) pctText.textContent = `${pct.toFixed(1)}%`;
+            if (usedText) usedText.textContent = `ใช้งานไป ${usedKB.toFixed(1)} KB`;
+        }
+
+        window.copyGasCode = function() {
+            const gasScript = `function doPost(e) {
   try {
+    var payload = JSON.parse(e.postData.contents);
+    var action = payload.action;
+    var empId = payload.empId || 'DEFAULT';
+    var empName = payload.empName || 'SalesRep';
+    var folderName = 'SalesPro_Weekly_ROOT_' + empId;
+
     var ss = SpreadsheetApp.getActiveSpreadsheet();
-    var data = JSON.parse(e.postData.contents);
-    var type = data.type; // 'SALE', 'CUSTOMER', 'PRODUCT'
-
-    if (type === 'SALE') {
-      var sheet = ss.getSheetByName('SALES') || ss.insertSheet('SALES');
-      if (sheet.getLastRow() === 0) {
-        sheet.appendRow(['วันที่บันทึก', 'สัปดาห์', 'พนักงานขาย', 'ชื่อลูกค้า', 'พิกัด GPS', 'รายการสินค้า', 'ยอดรวมสุทธิ', 'ของแถมรวม', 'หมายเหตุ']);
-      }
-      var itemsSummary = data.payload.items.map(function(i) {
-        return i.productName + ' (' + i.qty + ' ' + i.unit + ' - ' + i.priceTypeLabel + ')';
-      }).join(', ');
-      sheet.appendRow([
-        data.payload.date, data.payload.week, data.payload.salesRep,
-        data.payload.customerName, data.payload.lat + ',' + data.payload.lng,
-        itemsSummary, data.payload.totalAmount, data.payload.totalFreebies, data.payload.note
-      ]);
-    } else if (type === 'CUSTOMER') {
-      var cSheet = ss.getSheetByName('CUSTOMERS') || ss.insertSheet('CUSTOMERS');
-      if (cSheet.getLastRow() === 0) {
-        cSheet.appendRow(['รหัสลูกค้า', 'ชื่อลูกค้า', 'ที่อยู่', 'เบอร์โทร', 'อีเมล์', 'ไลน์ไอดี', 'ละติจูด', 'ลองจิจูด', 'รอบเยี่ยม', 'วันเข้าเยี่ยม']);
-      }
-      var c = data.payload;
-      cSheet.appendRow([c.code, c.name, c.address, c.phone, c.email, c.lineId, c.lat, c.lng, c.visitFreq, (c.visitDays || []).join(',')]);
-    } else if (type === 'PRODUCT') {
-      var pSheet = ss.getSheetByName('PRODUCTS') || ss.insertSheet('PRODUCTS');
-      if (pSheet.getLastRow() === 0) {
-        pSheet.appendRow(['BARCODE', 'ชื่อสินค้า', 'ราคาปกติ', 'ราคาเครดิต', 'ราคาโปรโมชั่น', 'หน่วยหลัก', 'เงื่อนไขของแถม']);
-      }
-      var p = data.payload;
-      pSheet.appendRow([p.barcode, p.name, p.priceNormal, p.priceCredit, p.pricePromo, p.baseUnit, p.promoNote]);
+    if (action === 'test') {
+      return ContentService.createTextOutput(JSON.stringify({ status: 'ok', folderName: folderName })).setMimeType(ContentService.MimeType.JSON);
     }
+    if (action === 'sync_up') {
+      var data = payload.data || {};
+      var jsonSheet = ss.getSheetByName('_RAW_BACKUP') || ss.insertSheet('_RAW_BACKUP');
+      jsonSheet.clear();
+      jsonSheet.getRange(1, 1).setValue(JSON.stringify(data));
+      jsonSheet.getRange(1, 2).setValue(new Date().toISOString());
 
-    return ContentService.createTextOutput(JSON.stringify({ status: 'success' }))
-      .setMimeType(ContentService.MimeType.JSON);
+      var sSheet = ss.getSheetByName('Sales') || ss.insertSheet('Sales');
+      sSheet.clear();
+      sSheet.appendRow(['วันที่', 'พนักงาน', 'ชื่อร้านค้า', 'รายการสินค้า', 'ประเภทราคา', 'ยอดรวมสุทธิ', 'จำนวนของแถม', 'หมายเหตุ']);
+      (data.sales || []).forEach(function(s) {
+        var itemsStr = (s.items || []).map(function(i) { return i.name + ' (' + i.qty + ' ' + i.unit + ')'; }).join(', ');
+        sSheet.appendRow([s.date, empName, s.customerName, itemsStr, s.primaryPriceType, s.grandTotal, s.freebieCount || 0, s.note || '']);
+      });
+
+      var cSheet = ss.getSheetByName('Customers') || ss.insertSheet('Customers');
+      cSheet.clear();
+      cSheet.appendRow(['ชื่อร้านค้า', 'ผู้ติดต่อ', 'เบอร์โทร', 'Line ID', 'ประเภท', 'ที่อยู่', 'รอบเยี่ยม', 'ละติจูด', 'ลองจิจูด']);
+      (data.customers || []).forEach(function(c) {
+        cSheet.appendRow([c.name, c.contact || '', c.phone || '', c.lineId || '', c.type || '', c.address || '', c.freq || '', c.lat || '', c.lng || '']);
+      });
+
+      return ContentService.createTextOutput(JSON.stringify({ status: 'ok' })).setMimeType(ContentService.MimeType.JSON);
+    }
+    if (action === 'sync_down') {
+      var rawSheet = ss.getSheetByName('_RAW_BACKUP');
+      if (!rawSheet) return ContentService.createTextOutput(JSON.stringify({ status: 'empty', message: 'ยังไม่พบข้อมูลบน Cloud' })).setMimeType(ContentService.MimeType.JSON);
+      var raw = rawSheet.getRange(1, 1).getValue();
+      return ContentService.createTextOutput(JSON.stringify({ status: 'ok', data: JSON.parse(raw) })).setMimeType(ContentService.MimeType.JSON);
+    }
+    return ContentService.createTextOutput(JSON.stringify({ status: 'error', message: 'Unknown action' })).setMimeType(ContentService.MimeType.JSON);
   } catch (err) {
-    return ContentService.createTextOutput(JSON.stringify({ status: 'error', message: err.toString() }))
-      .setMimeType(ContentService.MimeType.JSON);
+    return ContentService.createTextOutput(JSON.stringify({ status: 'error', message: err.toString() })).setMimeType(ContentService.MimeType.JSON);
   }
-}
+}`;
+            navigator.clipboard.writeText(gasScript).then(() => {
+                showToast('คัดลอกโค้ด Apps Script (Code.gs) เรียบร้อยแล้ว!', 'success');
+            }).catch(() => {
+                showToast('ไม่สามารถคัดลอกอัตโนมัติได้ กรุณาอนุญาตสิทธิ์ Clipboard', 'error');
+            });
+        };
+
+        // ==================== NAVIGATION & UI ====================
+        window.switchTab = function(tabName) {
+            document.querySelectorAll('.view-section').forEach(el => el.classList.add('hidden'));
+            const target = document.getElementById(`view-${tabName}`);
+            if (target) target.classList.remove('hidden');
+
+            // Desktop Nav active state
+            document.querySelectorAll('#desktop-nav .nav-btn').forEach(btn => {
+                if (btn.dataset.tab === tabName) {
+                    btn.className = 'nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold bg-blue-50 text-blue-700 transition-all';
+                } else {
+                    btn.className = 'nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-50 transition-all';
+                }
+            });
+
+            // Mobile Nav active state
+            document.querySelectorAll('#mobile-nav .mobile-nav-btn').forEach(btn => {
+                if (btn.dataset.tab === tabName) {
+                    btn.className = 'mobile-nav-btn flex flex-col items-center justify-center py-1 px-2 rounded-xl text-[11px] font-bold text-blue-600 transition';
+                } else {
+                    btn.className = 'mobile-nav-btn flex flex-col items-center justify-center py-1 px-2 rounded-xl text-[11px] font-medium text-slate-500 transition';
+                }
+            });
+
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            refreshAllViews();
+        };
+
+        function refreshAllViews() {
+            renderDashboard();
+            populateSaleCustomerDropdown();
+            renderScheduleView();
+            renderCustomersList();
+            renderSalesHistory();
+        }
+
+        // ==================== DATE HELPERS ====================
+        function getStartOfWeek(date = new Date()) {
+            const d = new Date(date);
+            const day = d.getDay();
+            const diff = d.getDate() - day + (day === 0 ? -6 : 1); // Monday
+            d.setDate(diff);
+            d.setHours(0, 0, 0, 0);
+            return d;
+        }
+
+        function isDateInThisWeek(isoStr) {
+            const d = new Date(isoStr);
+            const start = getStartOfWeek();
+            const end = new Date(start);
+            end.setDate(end.getDate() + 7);
+            return d >= start && d < end;
+        }
+
+        function formatCurrency(num) {
+            return '฿' + Number(num || 0).toLocaleString('th-TH', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+        }
+
+        function formatThaiDateTime(isoStr) {
+            const d = new Date(isoStr);
+            return d.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+        }
+
+        // ==================== 1. DASHBOARD RENDERING ====================
+        function renderDashboard() {
+            const startOfWeek = getStartOfWeek();
+            const endOfWeek = new Date(startOfWeek);
+            endOfWeek.setDate(endOfWeek.getDate() + 6);
+            
+            document.getElementById('dashboard-date-label').textContent = 
+                `สัปดาห์นี้: ${startOfWeek.toLocaleDateString('th-TH', { day: 'numeric', month: 'short' })} - ${endOfWeek.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' })}`;
+
+            const weekSales = appState.sales.filter(s => isDateInThisWeek(s.date));
+            const totalRevenue = weekSales.reduce((sum, s) => sum + (Number(s.grandTotal) || 0), 0);
+            const totalFreebies = weekSales.reduce((sum, s) => sum + (Number(s.freebieCount) || 0), 0);
+
+            const todayDay = new Date().getDay();
+            const todayStr = new Date().toISOString().split('T')[0];
+            const todayCustomers = appState.customers.filter(c => c.freq === 'daily' || (c.days && c.days.includes(todayDay)));
+            const visitedTodayCount = todayCustomers.filter(c => 
+                appState.checkins.some(ch => ch.customerId === c.id && ch.dateStr === todayStr)
+            ).length;
+
+            document.getElementById('kpi-total-sales').textContent = formatCurrency(totalRevenue);
+            document.getElementById('kpi-bill-count').textContent = `${weekSales.length} บิล`;
+            document.getElementById('kpi-visit-progress').textContent = `${visitedTodayCount} / ${todayCustomers.length}`;
+            document.getElementById('kpi-freebie-count').textContent = `${totalFreebies} รายการ`;
+
+            // Render Bar Chart (Mon - Sun)
+            const dayTotals = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 0: 0 };
+            weekSales.forEach(s => {
+                const d = new Date(s.date).getDay();
+                dayTotals[d] = (dayTotals[d] || 0) + (Number(s.grandTotal) || 0);
+            });
+            const maxVal = Math.max(...Object.values(dayTotals), 1000);
+
+            const chartContainer = document.getElementById('weekly-chart-container');
+            chartContainer.innerHTML = DAYS_TH.map(d => {
+                const val = dayTotals[d.id] || 0;
+                const pct = Math.max((val / maxVal) * 100, val > 0 ? 8 : 2);
+                const isToday = d.id === todayDay;
+                return `
+                    <div class="flex-1 flex flex-col items-center justify-end h-full group">
+                        <div class="text-[10px] sm:text-xs font-semibold text-slate-600 mb-1 opacity-80 group-hover:opacity-100 transition">
+                            ${val > 0 ? '฿' + (val >= 1000 ? (val/1000).toFixed(1) + 'k' : val) : '-'}
+                        </div>
+                        <div class="w-full max-w-[42px] bg-slate-100 rounded-t-xl h-full flex items-end overflow-hidden">
+                            <div style="height: ${pct}%" class="w-full rounded-t-xl transition-all duration-500 ${isToday ? 'bg-gradient-to-t from-blue-600 to-indigo-500' : 'bg-blue-400/80 group-hover:bg-blue-500'}"></div>
+                        </div>
+                        <span class="text-xs mt-2 font-medium ${isToday ? 'text-blue-700 font-bold bg-blue-50 px-2 py-0.5 rounded-md' : 'text-slate-500'}">${d.short}</span>
+                    </div>
+                `;
+            }).join('');
+
+            // Render Today's Visits
+            const dayObj = DAYS_TH.find(d => d.id === todayDay);
+            document.getElementById('today-day-name').textContent = `${dayObj ? dayObj.full : ''} (${todayCustomers.length} ร้าน)`;
+            
+            const todayListEl = document.getElementById('dashboard-today-visits');
+            if (todayCustomers.length === 0) {
+                todayListEl.innerHTML = `<div class="text-center py-8 text-slate-400 text-sm">ไม่มีตารางเยี่ยมลูกค้าในวันนี้</div>`;
+            } else {
+                todayListEl.innerHTML = todayCustomers.map(c => {
+                    const isVisited = appState.checkins.some(ch => ch.customerId === c.id && ch.dateStr === todayStr);
+                    return `
+                        <div class="p-3 rounded-xl border ${isVisited ? 'bg-emerald-50/60 border-emerald-200' : 'bg-slate-50 border-slate-200/80'} flex items-center justify-between gap-2">
+                            <div class="min-w-0">
+                                <div class="font-semibold text-sm text-slate-800 truncate flex items-center gap-1.5">
+                                    ${isVisited ? '<i class="fa-solid fa-circle-check text-emerald-500"></i>' : '<i class="fa-regular fa-circle text-slate-400"></i>'}
+                                    ${c.name}
+                                </div>
+                                <p class="text-xs text-slate-500 truncate">${c.contact || ''} ${c.phone ? '• ' + c.phone : ''}</p>
+                            </div>
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                ${!isVisited ? `<button onclick="quickCheckIn('${c.id}')" class="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs rounded-lg font-medium transition">เช็คอิน</button>` : ''}
+                                <button onclick="startSaleForCustomer('${c.id}')" class="px-2.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs rounded-lg font-medium transition">เปิดบิล</button>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+        }
+
+        // ==================== 2. RECORD SALE LOGIC ====================
+        function populateSaleCustomerDropdown() {
+            const select = document.getElementById('sale-customer-select');
+            const currentVal = select.value;
+            const search = (document.getElementById('sale-customer-search').value || '').toLowerCase();
+            
+            const filtered = appState.customers.filter(c => 
+                c.name.toLowerCase().includes(search) || (c.contact || '').toLowerCase().includes(search)
+            );
+
+            select.innerHTML = `<option value="">-- กรุณาเลือกลูกค้า (${filtered.length} ร้าน) --</option>` + 
+                filtered.map(c => `<option value="${c.id}">${c.name} (${c.type})</option>`).join('');
+            
+            if (currentVal && filtered.some(c => c.id === currentVal)) {
+                select.value = currentVal;
+            }
+        }
+
+        window.filterSaleCustomerDropdown = populateSaleCustomerDropdown;
+
+        window.startSaleForCustomer = function(customerId) {
+            switchTab('record');
+            setTimeout(() => {
+                document.getElementById('sale-customer-select').value = customerId;
+            }, 50);
+        };
+
+        window.toggleCustomUnit = function() {
+            const unit = document.getElementById('prod-unit').value;
+            const wrap = document.getElementById('custom-unit-wrap');
+            if (unit === 'custom') wrap.classList.remove('hidden');
+            else wrap.classList.add('hidden');
+        };
+
+        window.highlightActivePrice = function() {
+            const active = document.querySelector('input[name="active-price-type"]:checked').value;
+            ['normal', 'credit', 'promo'].forEach(t => {
+                const box = document.getElementById(`box-price-${t}`);
+                if (t === active) {
+                    const color = t === 'normal' ? 'border-blue-500' : (t === 'credit' ? 'border-amber-500' : 'border-emerald-500');
+                    box.className = `p-2.5 rounded-xl bg-white border-2 ${color} transition`;
+                } else {
+                    box.className = 'p-2.5 rounded-xl bg-white border border-slate-200 transition opacity-75';
+                }
+            });
+        };
+
+        window.addItemToCart = function() {
+            const name = document.getElementById('prod-name').value.trim();
+            const qty = Number(document.getElementById('prod-qty').value);
+            let unit = document.getElementById('prod-unit').value;
+            if (unit === 'custom') {
+                unit = document.getElementById('prod-custom-unit').value.trim() || 'หน่วย';
+            }
+
+            const priceType = document.querySelector('input[name="active-price-type"]:checked').value;
+            const priceNormal = Number(document.getElementById('prod-price-normal').value) || 0;
+            const priceCredit = Number(document.getElementById('prod-price-credit').value) || 0;
+            const creditDays = Number(document.getElementById('prod-credit-days').value) || 30;
+            const pricePromo = Number(document.getElementById('prod-price-promo').value) || 0;
+
+            const activePrice = priceType === 'normal' ? priceNormal : (priceType === 'credit' ? priceCredit : pricePromo);
+
+            if (!name) return showToast('กรุณาระบุชื่อสินค้า', 'error');
+            if (qty <= 0) return showToast('จำนวนต้องมากกว่า 0', 'error');
+            if (activePrice <= 0) return showToast('กรุณาระบุราคาสินค้าในช่องที่เลือก', 'error');
+
+            const freebieName = document.getElementById('prod-freebie-name').value.trim();
+            const freebieQty = Number(document.getElementById('prod-freebie-qty').value) || 0;
+            const freebieUnit = document.getElementById('prod-freebie-unit').value;
+
+            appState.cart.push({
+                name,
+                qty,
+                unit,
+                priceType,
+                price: activePrice,
+                creditDays: priceType === 'credit' ? creditDays : 0,
+                total: qty * activePrice,
+                freebieName: freebieQty > 0 ? (freebieName || name) : '',
+                freebieQty,
+                freebieUnit: freebieQty > 0 ? freebieUnit : ''
+            });
+
+            // Clear product inputs
+            document.getElementById('prod-name').value = '';
+            document.getElementById('prod-qty').value = '1';
+            document.getElementById('prod-price-normal').value = '';
+            document.getElementById('prod-price-credit').value = '';
+            document.getElementById('prod-price-promo').value = '';
+            document.getElementById('prod-freebie-name').value = '';
+            document.getElementById('prod-freebie-qty').value = '';
+
+            renderCart();
+            showToast('เพิ่มสินค้าลงในบิลแล้ว', 'success');
+        };
+
+        window.removeCartItem = function(idx) {
+            appState.cart.splice(idx, 1);
+            renderCart();
+        };
+
+        function renderCart() {
+            const listEl = document.getElementById('cart-items-list');
+            const badge = document.getElementById('cart-count-badge');
+            const totalEl = document.getElementById('cart-grand-total');
+            const freebieEl = document.getElementById('cart-total-freebies');
+
+            badge.textContent = `${appState.cart.length} รายการ`;
+
+            if (appState.cart.length === 0) {
+                listEl.innerHTML = `
+                    <div class="text-center py-8 text-slate-400 text-sm">
+                        <i class="fa-solid fa-basket-shopping text-3xl mb-2 opacity-40"></i>
+                        <p>ยังไม่มีสินค้าในบิล</p>
+                    </div>`;
+                totalEl.textContent = '฿0.00';
+                freebieEl.textContent = '0 รายการ';
+                return;
+            }
+
+            let grandTotal = 0;
+            let freebieCount = 0;
+
+            listEl.innerHTML = appState.cart.map((item, idx) => {
+                grandTotal += item.total;
+                if (item.freebieQty > 0) freebieCount++;
+                const typeBadge = item.priceType === 'normal' 
+                    ? '<span class="text-[10px] bg-blue-100 text-blue-700 px-1.5 py-0.5 rounded">ปกติ</span>'
+                    : (item.priceType === 'credit' 
+                        ? `<span class="text-[10px] bg-amber-100 text-amber-700 px-1.5 py-0.5 rounded">เครดิต ${item.creditDays} วัน</span>`
+                        : '<span class="text-[10px] bg-emerald-100 text-emerald-700 px-1.5 py-0.5 rounded">โปรโมชั่น</span>');
+
+                return `
+                    <div class="p-3 bg-slate-50 rounded-xl border border-slate-200/80 relative">
+                        <button onclick="removeCartItem(${idx})" class="absolute top-2.5 right-2.5 text-slate-400 hover:text-red-500 text-xs">
+                            <i class="fa-solid fa-trash"></i>
+                        </button>
+                        <div class="font-semibold text-sm text-slate-800 pr-6">${item.name}</div>
+                        <div class="flex items-center justify-between mt-1 text-xs text-slate-600">
+                            <span>${item.qty} ${item.unit} × ${formatCurrency(item.price)} ${typeBadge}</span>
+                            <span class="font-bold text-slate-800">${formatCurrency(item.total)}</span>
+                        </div>
+                        ${item.freebieQty > 0 ? `
+                            <div class="mt-1.5 text-[11px] text-amber-700 bg-amber-50 px-2 py-1 rounded-lg border border-amber-200/60">
+                                <i class="fa-solid fa-gift mr-1"></i> แถม: ${item.freebieName} (${item.freebieQty} ${item.freebieUnit})
+                            </div>
+                        ` : ''}
+                    </div>
+                `;
+            }).join('');
+
+            totalEl.textContent = formatCurrency(grandTotal);
+            freebieEl.textContent = `${freebieCount} รายการ`;
+        }
+
+        window.saveSaleBill = async function() {
+            const customerId = document.getElementById('sale-customer-select').value;
+            if (!customerId) return showToast('กรุณาเลือกลูกค้าก่อนบันทึกบิล', 'error');
+            if (appState.cart.length === 0) return showToast('กรุณาเพิ่มสินค้าอย่างน้อย 1 รายการ', 'error');
+
+            const customer = appState.customers.find(c => c.id === customerId);
+            const grandTotal = appState.cart.reduce((s, i) => s + i.total, 0);
+            const freebieCount = appState.cart.filter(i => i.freebieQty > 0).length;
+            const primaryPriceType = appState.cart[0].priceType;
+
+            const newSale = {
+                id: 'sale_' + Date.now(),
+                customerId,
+                customerName: customer ? customer.name : 'ลูกค้าทั่วไป',
+                date: new Date().toISOString(),
+                items: [...appState.cart],
+                grandTotal,
+                primaryPriceType,
+                freebieCount,
+                gps: appState.saleGPS,
+                photo: appState.salePhoto || '',
+                note: document.getElementById('sale-note').value.trim()
+            };
+
+            await saveToStore('sales', newSale.id, newSale);
+
+            // Auto check-in today when making a sale
+            const todayStr = new Date().toISOString().split('T')[0];
+            const checkinId = `chk_${customerId}_${todayStr}`;
+            await saveToStore('checkins', checkinId, {
+                id: checkinId,
+                customerId,
+                dateStr: todayStr,
+                timestamp: new Date().toISOString(),
+                lat: appState.saleGPS ? appState.saleGPS.lat : (customer?.lat || null),
+                lng: appState.saleGPS ? appState.saleGPS.lng : (customer?.lng || null)
+            });
+
+            resetSaleForm();
+            showToast('บันทึกบิลการขายและเช็คอินเรียบร้อยแล้ว!', 'success');
+            switchTab('dashboard');
+        };
+
+        window.resetSaleForm = function() {
+            appState.cart = [];
+            appState.saleGPS = null;
+            appState.salePhoto = null;
+            document.getElementById('sale-customer-select').value = '';
+            document.getElementById('sale-note').value = '';
+            document.getElementById('sale-gps-display').textContent = 'ยังไม่ได้บันทึกพิกัด';
+            clearPhoto('sale');
+            renderCart();
+        };
+
+        // ==================== 3. WEEKLY SCHEDULE VIEW ====================
+        function renderScheduleView() {
+            const tabsEl = document.getElementById('schedule-day-tabs');
+            const todayDay = new Date().getDay();
+
+            tabsEl.innerHTML = DAYS_TH.map(d => {
+                const isSelected = d.id === appState.selectedScheduleDay;
+                const isToday = d.id === todayDay;
+                const count = appState.customers.filter(c => c.freq === 'daily' || (c.days && c.days.includes(d.id))).length;
+                return `
+                    <button onclick="selectScheduleDay(${d.id})" class="px-4 py-2.5 rounded-xl text-sm font-medium shrink-0 flex items-center gap-2 transition ${isSelected ? 'bg-blue-600 text-white shadow-md shadow-blue-500/25' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'}">
+                        <span>${d.full}</span>
+                        ${isToday ? `<span class="text-[10px] px-1.5 py-0.5 rounded-md ${isSelected ? 'bg-white/20 text-white' : 'bg-blue-100 text-blue-700'}">วันนี้</span>` : ''}
+                        <span class="text-xs opacity-75">(${count})</span>
+                    </button>
+                `;
+            }).join('');
+
+            const scheduled = appState.customers.filter(c => c.freq === 'daily' || (c.days && c.days.includes(appState.selectedScheduleDay)));
+            const listEl = document.getElementById('schedule-list-container');
+            const todayStr = new Date().toISOString().split('T')[0];
+
+            if (scheduled.length === 0) {
+                listEl.innerHTML = `
+                    <div class="col-span-full bg-white p-10 rounded-2xl border border-slate-100 text-center text-slate-400">
+                        <i class="fa-regular fa-calendar-xmark text-4xl mb-2 opacity-40"></i>
+                        <p>ไม่มีลูกค้าในตารางเยี่ยมวันนี้</p>
+                    </div>`;
+                return;
+            }
+
+            listEl.innerHTML = scheduled.map(c => {
+                const checkin = appState.checkins.find(ch => ch.customerId === c.id && ch.dateStr === todayStr);
+                const gcalUrl = buildGoogleCalendarUrl(c);
+                const mapsUrl = c.lat && c.lng ? `https://www.google.com/maps/search/?api=1&query=${c.lat},${c.lng}` : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(c.address || c.name)}`;
+
+                return `
+                    <div class="bg-white p-5 rounded-2xl border ${checkin ? 'border-emerald-300 bg-emerald-50/20' : 'border-slate-200/80'} shadow-sm space-y-3">
+                        <div class="flex items-start justify-between gap-2">
+                            <div>
+                                <div class="flex items-center gap-2">
+                                    <h4 class="font-bold text-slate-800">${c.name}</h4>
+                                    <span class="text-[10px] bg-blue-50 text-blue-700 px-2 py-0.5 rounded-full font-medium">${FREQ_LABELS[c.freq] || ''}</span>
+                                </div>
+                                <p class="text-xs text-slate-500 mt-0.5"><i class="fa-solid fa-user mr-1"></i> ${c.contact || '-'} • <a href="tel:${c.phone}" class="text-blue-600 hover:underline">${c.phone || '-'}</a></p>
+                                <p class="text-xs text-slate-500 mt-0.5"><i class="fa-solid fa-location-dot mr-1 text-rose-500"></i> ${c.address || 'ไม่ระบุที่อยู่'}</p>
+                            </div>
+                            ${checkin ? `
+                                <span class="text-xs bg-emerald-100 text-emerald-700 px-2.5 py-1 rounded-lg font-semibold shrink-0">
+                                    <i class="fa-solid fa-check mr-1"></i> เยี่ยมแล้ว
+                                </span>
+                            ` : ''}
+                        </div>
+
+                        <div class="flex flex-wrap gap-2 pt-2 border-t border-slate-100">
+                            <button onclick="quickCheckIn('${c.id}')" class="flex-1 py-2 px-3 rounded-xl text-xs font-semibold ${checkin ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-emerald-600 hover:bg-emerald-700 text-white'} transition flex items-center justify-center gap-1.5">
+                                <i class="fa-solid fa-location-crosshairs"></i> ${checkin ? 'เช็คอินซ้ำ' : 'เช็คอินเยี่ยมแล้ว'}
+                            </button>
+                            <button onclick="startSaleForCustomer('${c.id}')" class="flex-1 py-2 px-3 rounded-xl text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white transition flex items-center justify-center gap-1.5">
+                                <i class="fa-solid fa-cart-plus"></i> เปิดบิลขาย
+                            </button>
+                            <a href="${mapsUrl}" target="_blank" class="py-2 px-3 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition flex items-center gap-1">
+                                <i class="fa-solid fa-map-location-dot text-rose-500"></i> นำทาง
+                            </a>
+                            <a href="${gcalUrl}" target="_blank" title="เพิ่มลง Google Calendar" class="py-2 px-3 rounded-xl text-xs font-semibold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 transition flex items-center gap-1">
+                                <i class="fa-brands fa-google"></i> ปฏิทิน
+                            </a>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        window.selectScheduleDay = function(dayId) {
+            appState.selectedScheduleDay = dayId;
+            renderScheduleView();
+        };
+
+        window.quickCheckIn = function(customerId) {
+            const todayStr = new Date().toISOString().split('T')[0];
+            const checkinId = `chk_${customerId}_${todayStr}`;
+            
+            const doSave = async (lat, lng) => {
+                await saveToStore('checkins', checkinId, {
+                    id: checkinId,
+                    customerId,
+                    dateStr: todayStr,
+                    timestamp: new Date().toISOString(),
+                    lat,
+                    lng
+                });
+                showToast('เช็คอินเยี่ยมลูกค้าเรียบร้อยแล้ว!', 'success');
+            };
+
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(
+                    (pos) => doSave(pos.coords.latitude, pos.coords.longitude),
+                    () => doSave(null, null),
+                    { timeout: 4000 }
+                );
+            } else {
+                doSave(null, null);
+            }
+        };
+
+        // ==================== 4. CUSTOMERS CRM & GOOGLE CALENDAR ====================
+        function renderDayCheckboxes() {
+            const wrap = document.getElementById('cust-days-checkboxes');
+            wrap.innerHTML = DAYS_TH.map(d => `
+                <label class="cursor-pointer">
+                    <input type="checkbox" name="cust-day" value="${d.id}" class="sr-only peer">
+                    <span class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white border border-blue-200 text-slate-600 peer-checked:bg-blue-600 peer-checked:text-white peer-checked:border-blue-600 block transition">${d.short}</span>
+                </label>
+            `).join('');
+        }
+
+        window.handleFreqChange = function() {
+            const freq = document.getElementById('cust-freq').value;
+            const wrap = document.getElementById('cust-days-wrap');
+            if (freq === 'daily') {
+                wrap.classList.add('hidden');
+            } else {
+                wrap.classList.remove('hidden');
+            }
+        };
+
+        window.openCustomerModal = function(customerId = null) {
+            const modal = document.getElementById('customer-modal');
+            modal.classList.remove('hidden');
+            clearPhoto('cust');
+            appState.custGPS = null;
+
+            if (customerId) {
+                const c = appState.customers.find(x => x.id === customerId);
+                if (!c) return;
+                document.getElementById('customer-modal-title').textContent = 'แก้ไขข้อมูลลูกค้า';
+                document.getElementById('cust-id').value = c.id;
+                document.getElementById('cust-name').value = c.name || '';
+                document.getElementById('cust-contact').value = c.contact || '';
+                document.getElementById('cust-phone').value = c.phone || '';
+                document.getElementById('cust-line').value = c.lineId || '';
+                document.getElementById('cust-type').value = c.type || 'ร้านโชห่วย / ค้าปลีก';
+                document.getElementById('cust-address').value = c.address || '';
+                document.getElementById('cust-freq').value = c.freq || 'weekly_1';
+                document.getElementById('cust-note').value = c.note || '';
+                
+                document.querySelectorAll('input[name="cust-day"]').forEach(cb => {
+                    cb.checked = (c.days || []).includes(Number(cb.value));
+                });
+
+                if (c.lat && c.lng) {
+                    appState.custGPS = { lat: c.lat, lng: c.lng };
+                    document.getElementById('cust-gps-display').textContent = `${c.lat.toFixed(5)}, ${c.lng.toFixed(5)}`;
+                } else {
+                    document.getElementById('cust-gps-display').textContent = 'ยังไม่ได้ระบุพิกัด';
+                }
+
+                if (c.photo) {
+                    appState.custPhoto = c.photo;
+                    document.getElementById('cust-photo-preview').src = c.photo;
+                    document.getElementById('cust-photo-preview-wrap').classList.remove('hidden');
+                    document.getElementById('cust-photo-empty').classList.add('hidden');
+                }
+            } else {
+                document.getElementById('customer-modal-title').textContent = 'เพิ่มข้อมูลลูกค้าใหม่';
+                document.getElementById('cust-id').value = '';
+                document.getElementById('cust-name').value = '';
+                document.getElementById('cust-contact').value = '';
+                document.getElementById('cust-phone').value = '';
+                document.getElementById('cust-line').value = '';
+                document.getElementById('cust-address').value = '';
+                document.getElementById('cust-freq').value = 'weekly_1';
+                document.getElementById('cust-note').value = '';
+                document.getElementById('cust-gps-display').textContent = 'ยังไม่ได้ระบุพิกัด';
+                document.querySelectorAll('input[name="cust-day"]').forEach(cb => cb.checked = (Number(cb.value) === 1));
+            }
+            handleFreqChange();
+        };
+
+        window.closeCustomerModal = function() {
+            document.getElementById('customer-modal').classList.add('hidden');
+        };
+
+        window.saveCustomer = async function() {
+            const name = document.getElementById('cust-name').value.trim();
+            if (!name) return showToast('กรุณาระบุชื่อร้าน / บริษัท', 'error');
+
+            const id = document.getElementById('cust-id').value || ('cust_' + Date.now());
+            const freq = document.getElementById('cust-freq').value;
+            let days = [];
+            if (freq === 'daily') {
+                days = [1, 2, 3, 4, 5, 6, 0];
+            } else {
+                document.querySelectorAll('input[name="cust-day"]:checked').forEach(cb => days.push(Number(cb.value)));
+                if (days.length === 0) days = [1]; // default Monday
+            }
+
+            const custData = {
+                id,
+                name,
+                contact: document.getElementById('cust-contact').value.trim(),
+                phone: document.getElementById('cust-phone').value.trim(),
+                lineId: document.getElementById('cust-line').value.trim(),
+                type: document.getElementById('cust-type').value,
+                address: document.getElementById('cust-address').value.trim(),
+                freq,
+                days,
+                lat: appState.custGPS ? appState.custGPS.lat : null,
+                lng: appState.custGPS ? appState.custGPS.lng : null,
+                photo: appState.custPhoto || '',
+                note: document.getElementById('cust-note').value.trim()
+            };
+
+            await saveToStore('customers', id, custData);
+            closeCustomerModal();
+            showToast('บันทึกข้อมูลลูกค้าเรียบร้อยแล้ว', 'success');
+        };
+
+        window.deleteCustomer = function(id, name) {
+            openConfirmModal('ลบข้อมูลลูกค้า', `ต้องการลบ "${name}" ออกจากระบบใช่หรือไม่?`, async () => {
+                await deleteFromStore('customers', id);
+                showToast('ลบข้อมูลลูกค้าแล้ว', 'info');
+            });
+        };
+
+        function buildGoogleCalendarUrl(c) {
+            const title = encodeURIComponent(`เยี่ยมลูกค้า: ${c.name}`);
+            const mapsLink = c.lat && c.lng ? `https://www.google.com/maps/search/?api=1&query=${c.lat},${c.lng}` : '';
+            const details = encodeURIComponent(
+                `ผู้ติดต่อ: ${c.contact || '-'}\nเบอร์โทร: ${c.phone || '-'}\nLine ID: ${c.lineId || '-'}\nรอบเยี่ยม: ${FREQ_LABELS[c.freq] || ''}\nหมายเหตุ: ${c.note || '-'}\n${mapsLink ? 'พิกัด Google Maps: ' + mapsLink : ''}`
+            );
+            const location = encodeURIComponent(c.address || (c.lat && c.lng ? `${c.lat},${c.lng}` : c.name));
+            
+            let rrule = 'RRULE:FREQ=DAILY';
+            if (c.freq !== 'daily' && c.days && c.days.length > 0) {
+                const byDays = c.days.map(dId => DAYS_TH.find(x => x.id === dId)?.ics).filter(Boolean).join(',');
+                rrule = `RRULE:FREQ=WEEKLY;BYDAY=${byDays}`;
+            }
+
+            return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${title}&details=${details}&location=${location}&recur=${encodeURIComponent(rrule)}`;
+        }
+
+        window.downloadCustomerICS = function(customerId) {
+            const c = appState.customers.find(x => x.id === customerId);
+            if (!c) return;
+
+            let rrule = 'FREQ=DAILY';
+            if (c.freq !== 'daily' && c.days && c.days.length > 0) {
+                const byDays = c.days.map(dId => DAYS_TH.find(x => x.id === dId)?.ics).filter(Boolean).join(',');
+                rrule = `FREQ=WEEKLY;BYDAY=${byDays}`;
+            }
+
+            const now = new Date();
+            const pad = n => String(n).padStart(2, '0');
+            const dtStart = `${now.getFullYear()}${pad(now.getMonth()+1)}${pad(now.getDate())}T090000`;
+            const dtEnd = `${now.getFullYear()}${pad(now.getMonth()+1)}${pad(now.getDate())}T100000`;
+            const mapsLink = c.lat && c.lng ? `https://www.google.com/maps/search/?api=1&query=${c.lat},${c.lng}` : '';
+
+            const icsContent = [
+                'BEGIN:VCALENDAR',
+                'VERSION:2.0',
+                'PRODID:-//SalesPro Weekly//TH',
+                'BEGIN:VEVENT',
+                `SUMMARY:เยี่ยมลูกค้า: ${c.name}`,
+                `DTSTART:${dtStart}`,
+                `DTEND:${dtEnd}`,
+                `RRULE:${rrule}`,
+                `LOCATION:${c.address || c.name}`,
+                `DESCRIPTION:ผู้ติดต่อ: ${c.contact || '-'} | โทร: ${c.phone || '-'} | ${mapsLink}`,
+                'END:VEVENT',
+                'END:VCALENDAR'
+            ].join('\r\n');
+
+            const blob = new Blob([icsContent], { type: 'text/calendar;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `visit_${c.name.replace(/\s+/g, '_')}.ics`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('ดาวน์โหลดไฟล์ปฏิทิน (.ics) แล้ว', 'success');
+        };
+
+        window.renderCustomersList = function() {
+            const search = (document.getElementById('crm-search').value || '').toLowerCase();
+            const freqFilter = document.getElementById('crm-freq-filter').value;
+            const grid = document.getElementById('customers-grid');
+
+            const filtered = appState.customers.filter(c => {
+                const matchSearch = c.name.toLowerCase().includes(search) || 
+                                    (c.contact || '').toLowerCase().includes(search) || 
+                                    (c.phone || '').includes(search) ||
+                                    (c.type || '').toLowerCase().includes(search);
+                const matchFreq = freqFilter === 'all' || c.freq === freqFilter;
+                return matchSearch && matchFreq;
+            });
+
+            if (filtered.length === 0) {
+                grid.innerHTML = `<div class="col-span-full bg-white p-10 rounded-2xl border border-slate-100 text-center text-slate-400">ไม่พบข้อมูลลูกค้า</div>`;
+                return;
+            }
+
+            grid.innerHTML = filtered.map(c => {
+                const daysStr = c.freq === 'daily' ? 'ทุกวัน' : (c.days || []).map(dId => DAYS_TH.find(x => x.id === dId)?.short).join(', ');
+                const gcalUrl = buildGoogleCalendarUrl(c);
+                const mapsUrl = c.lat && c.lng ? `https://www.google.com/maps/search/?api=1&query=${c.lat},${c.lng}` : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(c.address || c.name)}`;
+
+                return `
+                    <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden flex flex-col hover:shadow-md transition">
+                        <div class="p-4 flex-1 space-y-2.5">
+                            <div class="flex items-start justify-between gap-2">
+                                <div class="flex items-center gap-3 min-w-0">
+                                    ${c.photo 
+                                        ? `<img src="${c.photo}" class="w-11 h-11 rounded-xl object-cover border shrink-0">`
+                                        : `<div class="w-11 h-11 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center font-bold shrink-0"><i class="fa-solid fa-store"></i></div>`
+                                    }
+                                    <div class="min-w-0">
+                                        <h4 class="font-bold text-slate-800 truncate">${c.name}</h4>
+                                        <span class="text-[11px] text-slate-500">${c.type || '-'}</span>
+                                    </div>
+                                </div>
+                                <div class="flex gap-1 shrink-0">
+                                    <button onclick="openCustomerModal('${c.id}')" class="w-7 h-7 rounded-lg hover:bg-slate-100 text-slate-500 flex items-center justify-center text-xs"><i class="fa-solid fa-pen"></i></button>
+                                    <button onclick="deleteCustomer('${c.id}', '${c.name.replace(/'/g, "\\'")}')" class="w-7 h-7 rounded-lg hover:bg-red-50 text-slate-400 hover:text-red-500 flex items-center justify-center text-xs"><i class="fa-solid fa-trash"></i></button>
+                                </div>
+                            </div>
+
+                            <div class="text-xs text-slate-600 space-y-1 pt-1">
+                                <p><i class="fa-solid fa-user w-4 text-slate-400"></i> ${c.contact || '-'}</p>
+                                <p><i class="fa-solid fa-phone w-4 text-slate-400"></i> ${c.phone ? `<a href="tel:${c.phone}" class="text-blue-600 font-medium hover:underline">${c.phone}</a>` : '-'} ${c.lineId ? `<span class="text-emerald-600 ml-2"><i class="fa-brands fa-line"></i> ${c.lineId}</span>` : ''}</p>
+                                <p class="truncate"><i class="fa-solid fa-location-dot w-4 text-rose-400"></i> ${c.address || '-'}</p>
+                            </div>
+
+                            <div class="p-2.5 bg-blue-50/70 rounded-xl text-xs flex items-center justify-between">
+                                <span class="font-semibold text-blue-800"><i class="fa-solid fa-repeat mr-1"></i> ${FREQ_LABELS[c.freq] || ''}</span>
+                                <span class="text-blue-600 font-medium">${daysStr}</span>
+                            </div>
+                        </div>
+
+                        <div class="px-4 py-3 bg-slate-50 border-t border-slate-100 flex flex-wrap gap-2">
+                            <a href="${gcalUrl}" target="_blank" class="flex-1 py-1.5 px-2.5 bg-white hover:bg-blue-50 text-blue-700 border border-blue-200 rounded-lg text-[11px] font-semibold flex items-center justify-center gap-1 transition">
+                                <i class="fa-brands fa-google"></i> Google Calendar
+                            </a>
+                            <button onclick="downloadCustomerICS('${c.id}')" class="py-1.5 px-2.5 bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 rounded-lg text-[11px] font-semibold transition" title="ดาวน์โหลด .ics">
+                                <i class="fa-solid fa-download"></i> .ics
+                            </button>
+                            <a href="${mapsUrl}" target="_blank" class="py-1.5 px-2.5 bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 rounded-lg text-[11px] font-semibold transition" title="เปิดนำทาง Google Maps">
+                                <i class="fa-solid fa-map-location-dot"></i>
+                            </a>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        };
+
+        // ==================== 5. SALES HISTORY & CSV EXPORT ====================
+        window.renderSalesHistory = function() {
+            const search = (document.getElementById('history-search').value || '').toLowerCase();
+            const priceFilter = document.getElementById('history-price-filter').value;
+            const weekFilter = document.getElementById('history-week-filter').value;
+            const tbody = document.getElementById('history-table-body');
+
+            const filtered = appState.sales
+                .filter(s => {
+                    const matchWeek = weekFilter === 'all' || isDateInThisWeek(s.date);
+                    const matchPrice = priceFilter === 'all' || s.primaryPriceType === priceFilter || (s.items || []).some(i => i.priceType === priceFilter);
+                    const matchSearch = (s.customerName || '').toLowerCase().includes(search) || 
+                                        (s.items || []).some(i => i.name.toLowerCase().includes(search));
+                    return matchWeek && matchPrice && matchSearch;
+                })
+                .sort((a, b) => new Date(b.date) - new Date(a.date));
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="6" class="p-8 text-center text-slate-400">ไม่พบประวัติการขายตามเงื่อนไขที่เลือก</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = filtered.map(s => {
+                const itemsSummary = (s.items || []).map(i => `${i.name} (${i.qty} ${i.unit})`).join(', ');
+                const priceBadge = s.primaryPriceType === 'normal'
+                    ? '<span class="px-2 py-0.5 rounded-full text-xs bg-blue-50 text-blue-700 font-medium">ปกติ</span>'
+                    : (s.primaryPriceType === 'credit'
+                        ? '<span class="px-2 py-0.5 rounded-full text-xs bg-amber-50 text-amber-700 font-medium">เครดิต</span>'
+                        : '<span class="px-2 py-0.5 rounded-full text-xs bg-emerald-50 text-emerald-700 font-medium">โปรโมชั่น</span>');
+
+                return `
+                    <tr class="hover:bg-slate-50/80 transition">
+                        <td class="p-3.5 text-xs text-slate-500 whitespace-nowrap">${formatThaiDateTime(s.date)}</td>
+                        <td class="p-3.5 font-semibold text-slate-800">${s.customerName}</td>
+                        <td class="p-3.5 text-xs text-slate-600 max-w-xs truncate">${itemsSummary}</td>
+                        <td class="p-3.5">${priceBadge}</td>
+                        <td class="p-3.5 text-right font-bold text-slate-800 whitespace-nowrap">${formatCurrency(s.grandTotal)}</td>
+                        <td class="p-3.5 text-center whitespace-nowrap">
+                            <button onclick="viewBillDetail('${s.id}')" class="px-2.5 py-1 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-lg text-xs font-medium mr-1">ดูบิล</button>
+                            <button onclick="deleteSale('${s.id}')" class="px-2 py-1 text-slate-400 hover:text-red-500 text-xs"><i class="fa-solid fa-trash"></i></button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        };
+
+        window.viewBillDetail = function(saleId) {
+            const s = appState.sales.find(x => x.id === saleId);
+            if (!s) return;
+
+            const content = document.getElementById('bill-detail-content');
+            content.innerHTML = `
+                <div class="flex justify-between items-start border-b border-slate-100 pb-3">
+                    <div>
+                        <h4 class="font-bold text-base text-slate-800">${s.customerName}</h4>
+                        <p class="text-xs text-slate-500">${formatThaiDateTime(s.date)}</p>
+                    </div>
+                    <span class="text-lg font-bold text-blue-600">${formatCurrency(s.grandTotal)}</span>
+                </div>
+                <div class="space-y-2">
+                    <div class="text-xs font-semibold text-slate-500">รายการสินค้า</div>
+                    ${(s.items || []).map(i => `
+                        <div class="p-2.5 bg-slate-50 rounded-xl border border-slate-100">
+                            <div class="flex justify-between font-medium text-slate-800">
+                                <span>${i.name}</span>
+                                <span>${formatCurrency(i.total)}</span>
+                            </div>
+                            <div class="text-xs text-slate-500 mt-0.5">
+                                ${i.qty} ${i.unit} × ${formatCurrency(i.price)} (${i.priceType === 'credit' ? 'เครดิต ' + i.creditDays + ' วัน' : (i.priceType === 'promo' ? 'โปรโมชั่น' : 'ปกติ')})
+                            </div>
+                            ${i.freebieQty > 0 ? `<div class="text-xs text-amber-700 mt-1"><i class="fa-solid fa-gift mr-1"></i> แถม: ${i.freebieName} ${i.freebieQty} ${i.freebieUnit}</div>` : ''}
+                        </div>
+                    `).join('')}
+                </div>
+                ${s.note ? `<div class="p-3 bg-amber-50/50 rounded-xl text-xs text-slate-700"><strong>หมายเหตุ:</strong> ${s.note}</div>` : ''}
+                ${s.gps ? `<div class="text-xs text-slate-500"><i class="fa-solid fa-location-dot text-rose-500 mr-1"></i> พิกัด: <a href="https://www.google.com/maps/search/?api=1&query=${s.gps.lat},${s.gps.lng}" target="_blank" class="text-blue-600 underline">${s.gps.lat.toFixed(5)}, ${s.gps.lng.toFixed(5)}</a></div>` : ''}
+                ${s.photo ? `<div><div class="text-xs font-semibold text-slate-500 mb-1">รูปถ่ายแนบ</div><img src="${s.photo}" class="w-full max-h-48 object-cover rounded-xl border"></div>` : ''}
+            `;
+            document.getElementById('bill-detail-modal').classList.remove('hidden');
+        };
+
+        window.deleteSale = function(saleId) {
+            openConfirmModal('ลบบิลการขาย', 'คุณต้องการลบบิลการขายนี้ใช่หรือไม่?', async () => {
+                await deleteFromStore('sales', saleId);
+                showToast('ลบบิลการขายแล้ว', 'info');
+            });
+        };
+
+        window.exportSalesCSV = function() {
+            if (appState.sales.length === 0) return showToast('ไม่มีข้อมูลการขายสำหรับส่งออก', 'error');
+
+            const headers = ['วันที่-เวลา', 'ชื่อร้านค้า', 'ชื่อสินค้า', 'จำนวน', 'หน่วยนับ', 'ประเภทราคา', 'ราคาต่อหน่วย', 'วันเครดิต', 'รวมเป็นเงิน', 'ของแถม', 'หมายเหตุ'];
+            const rows = [];
+
+            appState.sales.forEach(s => {
+                const dateStr = formatThaiDateTime(s.date);
+                (s.items || []).forEach(i => {
+                    const pType = i.priceType === 'credit' ? 'เครดิต' : (i.priceType === 'promo' ? 'โปรโมชั่น' : 'ปกติ');
+                    const freebie = i.freebieQty > 0 ? `${i.freebieName} (${i.freebieQty} ${i.freebieUnit})` : '-';
+                    rows.push([
+                        dateStr,
+                        s.customerName,
+                        i.name,
+                        i.qty,
+                        i.unit,
+                        pType,
+                        i.price,
+                        i.creditDays || 0,
+                        i.total,
+                        freebie,
+                        s.note || ''
+                    ].map(v => `"${String(v).replace(/"/g, '""')}"`).join(','));
+                });
+            });
+
+            // UTF-8 BOM for Thai Excel compatibility
+            const csvContent = '\uFEFF' + headers.join(',') + '\n' + rows.join('\n');
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `SalesPro_Weekly_${new Date().toISOString().split('T')[0]}.csv`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('ส่งออกไฟล์ CSV เรียบร้อยแล้ว', 'success');
+        };
+
+        // ==================== 6. HARDWARE TOOLS (CAMERA, MIC, GPS) ====================
+        
+        // 6.1 Barcode / QR Scanner
+        window.openScannerModal = function(targetInputId) {
+            scannerTargetInputId = targetInputId;
+            document.getElementById('scanner-modal').classList.remove('hidden');
+            document.getElementById('scanner-status').textContent = 'กำลังเปิดกล้อง...';
+
+            try {
+                html5QrCode = new Html5Qrcode("qr-reader");
+                html5QrCode.start(
+                    { facingMode: "environment" },
+                    { fps: 10, qrbox: { width: 220, height: 150 } },
+                    (decodedText) => {
+                        document.getElementById(scannerTargetInputId).value = decodedText;
+                        showToast(`สแกนสำเร็จ: ${decodedText}`, 'success');
+                        closeScannerModal();
+                    },
+                    () => {}
+                ).then(() => {
+                    document.getElementById('scanner-status').textContent = 'นำกล้องส่องไปที่บาร์โค้ดหรือ QR Code สินค้า';
+                }).catch(() => {
+                    document.getElementById('scanner-status').textContent = 'ไม่สามารถเข้าถึงกล้องได้ กรุณากดปุ่ม "จำลองการสแกน (Demo Scan)" ด้านล่าง';
+                });
+            } catch (e) {
+                document.getElementById('scanner-status').textContent = 'เบราว์เซอร์ไม่รองรับกล้องในโหมดนี้ กรุณาใช้ปุ่มจำลองการสแกน';
+            }
+        };
+
+        window.closeScannerModal = function() {
+            document.getElementById('scanner-modal').classList.add('hidden');
+            if (html5QrCode) {
+                html5QrCode.stop().catch(() => {}).finally(() => {
+                    html5QrCode.clear();
+                    html5QrCode = null;
+                });
+            }
+        };
+
+        window.simulateBarcodeScan = function() {
+            const demoProducts = [
+                'น้ำดื่มบริสุทธิ์ 600 มล. [8850123456789]',
+                'กาแฟกระป๋อง เอสเปรสโซ่ [8851987654321]',
+                'บะหมี่กึ่งสำเร็จรูป รสต้มยำกุ้ง [8850987112233]',
+                'เครื่องดื่มชูกำลัง 150 มล. [8850333444555]'
+            ];
+            const picked = demoProducts[Math.floor(Math.random() * demoProducts.length)];
+            if (scannerTargetInputId) {
+                document.getElementById(scannerTargetInputId).value = picked;
+            }
+            showToast(`จำลองสแกนสำเร็จ: ${picked}`, 'success');
+            closeScannerModal();
+        };
+
+        // 6.2 Voice-to-Text (Thai)
+        window.startVoiceInput = function(targetInputId, btnEl) {
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (!SpeechRecognition) {
+                return showToast('ขออภัย เบราว์เซอร์นี้ไม่รองรับการพิมพ์ด้วยเสียง (แนะนำ Chrome/Edge)', 'error');
+            }
+
+            const recognition = new SpeechRecognition();
+            recognition.lang = 'th-TH';
+            recognition.interimResults = false;
+            recognition.maxAlternatives = 1;
+
+            btnEl.classList.add('mic-listening');
+            showToast('กำลังฟัง... พูดภาษาไทยได้เลยครับ', 'info');
+
+            recognition.onresult = (event) => {
+                const transcript = event.results[0][0].transcript;
+                const input = document.getElementById(targetInputId);
+                input.value = input.value ? input.value + ' ' + transcript : transcript;
+                showToast('รับข้อความเสียงเรียบร้อยแล้ว', 'success');
+            };
+
+            recognition.onerror = () => {
+                showToast('ไม่ได้ยินเสียง หรือไม่ได้อนุญาตใช้งานไมโครโฟน', 'error');
+            };
+
+            recognition.onend = () => {
+                btnEl.classList.remove('mic-listening');
+            };
+
+            try {
+                recognition.start();
+            } catch (e) {
+                btnEl.classList.remove('mic-listening');
+            }
+        };
+
+        // 6.3 GPS Geolocation
+        window.captureGPS = function(context) {
+            const displayEl = document.getElementById(`${context}-gps-display`);
+            displayEl.textContent = 'กำลังค้นหาพิกัด GPS...';
+
+            if (!navigator.geolocation) {
+                displayEl.textContent = 'อุปกรณ์ไม่รองรับ GPS (ใช้ปุ่มจำลองได้)';
+                return showToast('อุปกรณ์ไม่รองรับ GPS', 'error');
+            }
+
+            navigator.geolocation.getCurrentPosition(
+                (pos) => {
+                    const gps = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+                    if (context === 'sale') appState.saleGPS = gps;
+                    else appState.custGPS = gps;
+                    displayEl.innerHTML = `<a href="https://www.google.com/maps/search/?api=1&query=${gps.lat},${gps.lng}" target="_blank" class="text-blue-600 underline">${gps.lat.toFixed(5)}, ${gps.lng.toFixed(5)}</a>`;
+                    showToast('ดึงพิกัด GPS สำเร็จ', 'success');
+                },
+                () => {
+                    displayEl.textContent = 'ไม่ได้รับสิทธิ์เข้าถึง GPS กรุณากดใช้พิกัดจำลอง';
+                    showToast('ไม่สามารถดึงพิกัด GPS ได้', 'error');
+                },
+                { enableHighAccuracy: true, timeout: 6000 }
+            );
+        };
+
+        window.setDemoGPS = function(context) {
+            const gps = {
+                lat: 12.6113 + (Math.random() - 0.5) * 0.02,
+                lng: 102.1038 + (Math.random() - 0.5) * 0.02
+            };
+            if (context === 'sale') appState.saleGPS = gps;
+            else appState.custGPS = gps;
+            const displayEl = document.getElementById(`${context}-gps-display`);
+            if (displayEl) {
+                displayEl.innerHTML = `<a href="https://www.google.com/maps/search/?api=1&query=${gps.lat},${gps.lng}" target="_blank" class="text-blue-600 underline">${gps.lat.toFixed(5)}, ${gps.lng.toFixed(5)} (Demo)</a>`;
+            }
+            showToast('ตั้งค่าพิกัดจำลอง (Demo GPS) เรียบร้อยแล้ว', 'success');
+        };
+
+        // 6.4 Photo Compression & Preview (Max 800px, JPEG 0.65 + Before/After Size Display)
+        function formatFileSize(bytes) {
+            if (bytes >= 1048576) return (bytes / 1048576).toFixed(2) + ' MB';
+            return Math.max(1, Math.round(bytes / 1024)) + ' KB';
+        }
+
+        window.handlePhotoUpload = function(input, context) {
+            const file = input.files[0];
+            if (!file) return;
+
+            const originalSize = file.size;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const img = new Image();
+                img.onload = () => {
+                    const canvas = document.createElement('canvas');
+                    const maxDim = 800;
+                    let w = img.width, h = img.height;
+                    if (w > h && w > maxDim) { h = Math.round((h * maxDim) / w); w = maxDim; }
+                    else if (h > maxDim) { w = Math.round((w * maxDim) / h); h = maxDim; }
+                    canvas.width = w;
+                    canvas.height = h;
+                    canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+                    const compressed = canvas.toDataURL('image/jpeg', 0.65);
+
+                    // Calculate compressed byte size from base64
+                    const compressedBytes = Math.round((compressed.length - 'data:image/jpeg;base64,'.length) * 3 / 4);
+                    const sizeLabel = `บีบอัดแล้ว: ${formatFileSize(originalSize)} → ${formatFileSize(compressedBytes)}`;
+
+                    if (context === 'sale') appState.salePhoto = compressed;
+                    else appState.custPhoto = compressed;
+
+                    document.getElementById(`${context}-photo-preview`).src = compressed;
+                    const sizeEl = document.getElementById(`${context}-photo-size`);
+                    if (sizeEl) sizeEl.textContent = sizeLabel;
+                    document.getElementById(`${context}-photo-preview-wrap`).classList.remove('hidden');
+                    document.getElementById(`${context}-photo-empty`).classList.add('hidden');
+                    showToast(sizeLabel, 'success');
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        };
+
+        window.clearPhoto = function(context) {
+            if (context === 'sale') appState.salePhoto = null;
+            else appState.custPhoto = null;
+            document.getElementById(`${context}-photo-input`).value = '';
+            const sizeEl = document.getElementById(`${context}-photo-size`);
+            if (sizeEl) sizeEl.textContent = '';
+            document.getElementById(`${context}-photo-preview-wrap`).classList.add('hidden');
+            document.getElementById(`${context}-photo-empty`).classList.remove('hidden');
+        };
+
+        // ==================== TOAST & CONFIRM MODALS ====================
+        window.showToast = function(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const colors = {
+                success: 'bg-emerald-600 text-white',
+                error: 'bg-rose-600 text-white',
+                info: 'bg-slate-800 text-white'
+            };
+            const icons = {
+                success: 'fa-circle-check',
+                error: 'fa-circle-exclamation',
+                info: 'fa-circle-info'
+            };
+            const toast = document.createElement('div');
+            toast.className = `${colors[type] || colors.info} px-4 py-3 rounded-xl shadow-lg text-xs font-medium flex items-center gap-2.5 fade-in pointer-events-auto`;
+            toast.innerHTML = `<i class="fa-solid ${icons[type] || icons.info}"></i> <span>${message}</span>`;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transition = 'opacity 0.3s';
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        };
+
+        function openConfirmModal(title, message, onConfirm) {
+            document.getElementById('confirm-title').textContent = title;
+            document.getElementById('confirm-message').textContent = message;
+            confirmCallback = onConfirm;
+            document.getElementById('confirm-modal').classList.remove('hidden');
+        }
+
+        window.closeConfirmModal = function() {
+            document.getElementById('confirm-modal').classList.add('hidden');
+            confirmCallback = null;
+        };
+
+        document.getElementById('confirm-ok-btn').addEventListener('click', () => {
+            if (confirmCallback) confirmCallback();
+            closeConfirmModal();
+        });
+
+        // Start Application
+        window.addEventListener('DOMContentLoaded', initApp);
+    </script>
+</body>
+</html>
